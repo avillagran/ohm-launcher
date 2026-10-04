@@ -19,9 +19,9 @@ android {
         minSdk = 24
         targetSdk = 36
         // Google Play requires a new internal code for every uploaded bundle.
-        // The public release is 0.0.6.
-        versionCode = 12
-        versionName = "0.0.6"
+        // Secure opt-in Omi/Herdr and declarative Themes; local preparation only.
+        versionCode = 14
+        versionName = "0.0.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

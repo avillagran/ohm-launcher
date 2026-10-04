@@ -109,6 +109,10 @@ class LauncherSettingsStore(
         val latest = readDocument()
         if (latest.has("omarchyTheme")) updated.put("omarchyTheme", latest.get("omarchyTheme"))
         else updated.remove("omarchyTheme")
+        // A style editor opened before a QR rotation cannot roll back credentials or consent.
+        for (key in listOf("omarchyPeer", "omarchyClipboardSyncEnabled")) {
+            if (latest.has(key)) updated.put(key, latest.get(key)) else updated.remove(key)
+        }
         writeDocument(updated)
         return LauncherSettings.parse(updated)
     }
@@ -126,6 +130,11 @@ class LauncherSettingsStore(
     @Synchronized
     fun updatePeer(peer: OmarchyPeer?): LauncherSettings = updateRaw { root ->
         JSONObject(PeerConfigEditor.store(root.toString(), peer))
+    }
+
+    @Synchronized fun updatePeerIf(peer: OmarchyPeer, authority: () -> Boolean): Boolean {
+        val root=JSONObject(PeerConfigEditor.store(readDocument().toString(),peer))
+        return writeAtomically(file,root.toString(2),authority)
     }
 
     /** Returns the legacy-compatible `{colors:{...}}` theme response. */
@@ -187,7 +196,7 @@ class LauncherSettingsStore(
         writeAtomically(file, root.toString(2))
     }
 
-    private fun writeAtomically(target: File, source: String) {
+    private fun writeAtomically(target: File, source: String, authority: () -> Boolean = { true }): Boolean {
         val parent = checkNotNull(target.absoluteFile.parentFile)
         check(parent.mkdirs() || parent.isDirectory) { "Could not create ${parent.absolutePath}" }
         val temporary = File.createTempFile(".${target.name}.tmp-", "", parent)
@@ -196,7 +205,9 @@ class LauncherSettingsStore(
                 output.write(source.toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
+            if(!authority()) return false
             check(temporary.renameTo(target)) { "Could not atomically replace ${target.absolutePath}" }
+            return true
         } finally {
             temporary.delete()
         }

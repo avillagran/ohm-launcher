@@ -125,6 +125,8 @@ internal interface FluxSessionIdentity {
     fun pinned(id: String): ByteArray?
     fun pin(id: String, certificate: X509Certificate)
     fun forget(id: String)
+    fun openLinkDocument(wrapper: JSONObject): String = error("Secure Link identity unavailable")
+    fun signLinkRequest(operation: String, request: JSONObject, challenge: String): JSONObject = error("Secure Link signer unavailable")
 }
 
 /** Verified TLS session to one Flux desktop. No plugin packet may precede pairing. */
@@ -139,6 +141,21 @@ internal class FluxSession private constructor(
     private val themeCatalogDispatch: FluxThemeCatalogDispatch,
     val dialect: FluxDialect,
 ) : Closeable {
+    @Volatile var linkDocumentsApproved = false
+        private set
+    @Volatile var linkReplyApproved = false
+        private set
+    @Volatile private var linkChallenge = ""
+    fun approveLinkDocuments(reply: Boolean) {
+        check(paired && isOpen() && liveSession())
+        linkDocumentsApproved=true;linkReplyApproved=reply
+    }
+    fun revokeLinkDocuments() { linkDocumentsApproved=false;linkReplyApproved=false;linkChallenge="" }
+    private fun signLink(operation: String, request: JSONObject): JSONObject {
+        check(linkDocumentsApproved && paired && isOpen() && liveSession() && linkChallenge.isNotEmpty())
+        if(operation=="reply") check(linkReplyApproved)
+        return identity.signLinkRequest(operation,request,linkChallenge)
+    }
     @Volatile private var wallpaperReceived:(JSONObject)->Unit = {}
     val wallpaperOrigin:String get()=identity.deviceId
     fun onWallpaper(callback:(JSONObject)->Unit) { wallpaperReceived=callback }
@@ -301,12 +318,41 @@ internal class FluxSession private constructor(
                             onShare: (FluxIncomingShare) -> Unit = {},
                             onFileOffer: (FluxIncomingFile) -> Unit = {},
                             onInputState: (FluxWire.InputState) -> Unit = {},
-                            onThemeSelected: (FluxThemeSelection.Result) -> Unit = {}) {
+                            onThemeSelected: (FluxThemeSelection.Result) -> Unit = {},
+                            onBasic: (FluxBasicEvent) -> Unit = {},
+                            onHerdr: (HerdrEvent) -> Unit = {}) {
         socket.soTimeout = 0
-        liveness.watch({ readPair(onScreen, onThemeCatalog, onMedia, onShare, onFileOffer, onInputState, onThemeSelected) }, onUnpair) {
+        liveness.watch({ readPair(onScreen, onThemeCatalog, onMedia, onShare, onFileOffer, onInputState, onThemeSelected, onBasic, onHerdr) }, onUnpair) {
             close()
             onClosed()
         }
+    }
+
+    fun readHerdr(pane: String) {
+        check(linkDocumentsApproved && dialect == FluxDialect.FLUX && paired && isOpen() && liveSession())
+        send(FluxHerdr.TYPE, FluxHerdr.read(pane))
+    }
+
+    fun replyHerdr(agent: HerdrAgent, deliveryId: String, text: String) {
+        check(linkReplyApproved && dialect == FluxDialect.FLUX && paired && isOpen() && liveSession())
+        send(FluxHerdr.TYPE, FluxHerdr.reply(agent, deliveryId, text, ::signLink))
+    }
+
+    fun validateHerdrReply(agent: HerdrAgent, deliveryId: String, text: String) {
+        check(linkReplyApproved && dialect == FluxDialect.FLUX && paired && isOpen() && liveSession())
+        FluxHerdr.reply(agent, deliveryId, text, ::signLink)
+    }
+
+    fun queryHerdrReceipt(row: HerdrDelivery) {
+        check(linkDocumentsApproved && row.peer.id == id && row.peer.fingerprint == LinkSecure.fingerprint(certificate))
+        val request=JSONObject().put("delivery_id",row.id).put("instance",row.instance).put("agent",row.agent)
+            .put("session",row.session).put("owner_ref",row.ownerRef)
+        send(FluxHerdr.TYPE,FluxHerdr.action("receipt",request,::signLink))
+    }
+    fun selectLinkTheme(id: String) {
+        require(Regex("[a-z0-9][a-z0-9-]{0,79}").matches(id))
+        val request=JSONObject().put("theme",id).put("action_id",java.util.UUID.randomUUID().toString().replace("-",""))
+        send(FluxHerdr.TYPE,FluxHerdr.action("theme_select",request,::signLink))
     }
 
     /** A successful TLS write is not a desktop delivery acknowledgement. */
@@ -405,13 +451,35 @@ internal class FluxSession private constructor(
         onFileOffer: (FluxIncomingFile) -> Unit = {},
         onInputState: (FluxWire.InputState) -> Unit = {},
         onThemeSelected: (FluxThemeSelection.Result) -> Unit = {},
+        onBasic: (FluxBasicEvent) -> Unit = {},
+        onHerdr: (HerdrEvent) -> Unit = {},
     ): Pair<Boolean, Long>? {
-        val receivedLine = FluxWire.readLine(socket.inputStream, FluxThemePacket.MAX_PACKET_BYTES)
+        val receivedLine = FluxWire.readLine(socket.inputStream,
+            if (paired) FluxBasicPacket.MAX_CONTROL_BYTES else FluxThemePacket.MAX_PACKET_BYTES)
         // Ignore malformed application frames without tearing down the TLS read loop.
-        val message = runCatching { FluxWire.incoming(receivedLine, dialect) }.getOrNull() ?: return null
+        val message = FluxControlFrames.decode(receivedLine, dialect, paired,
+            isOpen(), liveSession(), BuildConfig.PLAY_STORE_DISTRIBUTION) ?: return null
         val line = message.toString()
         if (message.optString("type") != FluxWire.PAIR) {
+            if (message.optString("type") == FluxHerdr.TYPE) {
+                if(paired && dialect == FluxDialect.FLUX && isOpen() && liveSession()) {
+                    val body=message.optJSONObject("body")
+                    if(body != null && (body.optString("kind") == "state" || linkDocumentsApproved)) {
+                        var decodedChallenge = ""
+                        val event = FluxHerdr.decode(body,identity::openLinkDocument,{ challenge ->
+                            decodedChallenge=challenge
+                        },requireSecure=BuildConfig.PLAY_STORE_DISTRIBUTION)
+                        if(event != null && paired && isOpen() && liveSession()) {
+                            if(linkDocumentsApproved && decodedChallenge.isNotEmpty()) linkChallenge=decodedChallenge
+                            onHerdr(event)
+                        }
+                    }
+                }
+                return null
+            }
             if (paired && !BuildConfig.PLAY_STORE_DISTRIBUTION) {
+                FluxBasicPacket.deliver(message, paired, isOpen() && liveSession(),
+                    BuildConfig.PLAY_STORE_DISTRIBUTION, onBasic)
                 if (message.optString("type") == FluxWire.SHARE) {
                     FluxIncomingFileGate.deliver(line, paired, isOpen() && liveSession(), onFileOffer)
                     FluxIncomingShareGate.deliver(line, paired, isOpen() && liveSession(), onShare)
@@ -492,7 +560,8 @@ internal class FluxSession private constructor(
 
     private fun send(type: String, body: JSONObject) {
         FluxControlWriteGate.write(socket, {
-            isOpen() && (type == FluxWire.PAIR || paired && liveSession())
+            isOpen() && (!BuildConfig.PLAY_STORE_DISTRIBUTION || type in setOf(FluxWire.PAIR,FluxHerdr.TYPE)) &&
+                (type == FluxWire.PAIR || paired && liveSession())
         }) {
             socket.outputStream.write(FluxWire.packet(type, body, dialect).toByteArray(Charsets.UTF_8))
             socket.outputStream.flush()
@@ -501,6 +570,7 @@ internal class FluxSession private constructor(
     override fun close() {
         val scheduled = transportClose.close {
             liveness.close()
+            revokeLinkDocuments()
             themeSelectionConsent = false
             themeSelection.revoke(id, this)
             activeInputRequestId()?.let(::cancelInputApproval)
@@ -520,6 +590,8 @@ internal class FluxSession private constructor(
             override fun pinned(id: String) = identity.pinned(id)
             override fun pin(id: String, certificate: X509Certificate) = identity.pin(id, certificate)
             override fun forget(id: String) = identity.forget(id)
+            override fun openLinkDocument(wrapper: JSONObject) = identity.openLinkDocument(wrapper)
+            override fun signLinkRequest(operation: String, request: JSONObject, challenge: String) = identity.signLinkRequest(operation,request,challenge)
         }
 
         fun accept(raw: Socket, identity: FluxIdentity): FluxSession = accept(raw, access(identity))

@@ -24,6 +24,8 @@ internal class FluxLanResponder(
     private val onFileOffer: (FluxSession, FluxIncomingFile) -> Unit = { _, _ -> },
     private val onInputState: (FluxSession, FluxWire.InputState) -> Unit = { _, _ -> },
     private val onThemeSelected: (FluxSession, FluxThemeSelection.Result) -> Unit = { _, _ -> },
+    private val onBasic: (FluxSession, FluxBasicEvent) -> Unit = { _, _ -> },
+    private val onHerdr: (FluxSession, HerdrEvent) -> Unit = { _, _ -> },
 ) : Closeable {
     private val manager = context.getSystemService(NsdManager::class.java)
     private val identity = FluxIdentity(context.applicationContext)
@@ -112,6 +114,8 @@ internal class FluxLanResponder(
                     onFileOffer = { file -> onFileOffer(session, file) },
                     onInputState = { status -> onInputState(session, status) },
                     onThemeSelected = { result -> onThemeSelected(session, result) },
+                    onBasic = { event -> onBasic(session, event) },
+                    onHerdr = { event -> onHerdr(session, event) },
                 ) ?: continue
                 if (!request.first) {
                     onUnpair(session)

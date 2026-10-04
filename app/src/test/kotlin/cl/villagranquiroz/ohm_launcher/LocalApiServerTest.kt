@@ -22,6 +22,23 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class LocalApiServerTest {
+    @Test
+    fun failedBindHasNoAdvertisedPortAndCanStartAfterConflictIsRemoved() {
+        val occupied = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        val candidate = LocalApiServer(occupied.localPort, CommandHandler { _, _ -> ShellResult(0, "", "", "fixture") }, WidgetHandler { _, _ -> })
+        server = candidate
+        occupied.use {
+            candidate.start()
+            assertFalse(candidate.isRunning)
+            assertEquals(0, candidate.boundPort)
+            assertEquals(null, OmarchyCallbackEndpoint.resolve(OmarchyPeer("unresolved.invalid", 8753, "fixture"), candidate.isRunning, candidate.boundPort))
+        }
+        candidate.start()
+        assertTrue(candidate.isRunning)
+        assertTrue(candidate.boundPort > 0)
+        candidate.stop()
+        assertEquals(0, candidate.boundPort)
+    }
     private var server: LocalApiServer? = null
 
     @After

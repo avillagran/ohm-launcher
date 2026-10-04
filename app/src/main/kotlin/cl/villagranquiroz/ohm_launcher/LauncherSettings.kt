@@ -81,6 +81,7 @@ data class LauncherSettings(
     val omarchyControlPosition: ControlPosition,
     val omarchyPeer: OmarchyPeer?,
     val raw: JSONObject,
+    val omarchyClipboardSyncEnabled: Boolean = false,
 ) {
     val effectiveFavoritesBarMode: FavoritesBarMode
         get() = favoritesBarMode ?: when (favoritesBarPosition) {
@@ -113,6 +114,8 @@ data class LauncherSettings(
         result.put("showTapBoxes", showTapBoxes)
         result.put("apiServerEnabled", apiServerEnabled)
         result.put("apiServerPort", apiServerPort)
+        val samePeer = parsePeer(raw.optJSONObject("omarchyPeer")) == omarchyPeer
+        result.put("omarchyClipboardSyncEnabled", samePeer && omarchyClipboardSyncEnabled)
         result.put("shellPreferTermux", shellPreferTermux)
         result.put("quakeTerminal", quakeTerminal)
         result.put("aiBaseUrl", aiBaseUrl)
@@ -133,6 +136,7 @@ data class LauncherSettings(
             peerJson.put("ip", peer.host)
             peerJson.put("port", peer.port)
             peerJson.put("id", peer.id)
+            peerJson.put("token", peer.token)
             result.put("omarchyPeer", peerJson)
         }
         return result
@@ -181,6 +185,7 @@ data class LauncherSettings(
                 ),
                 omarchyPeer = parsePeer(root.optJSONObject("omarchyPeer")),
                 raw = JSONObject(root.toString()),
+                omarchyClipboardSyncEnabled = root.boolean("omarchyClipboardSyncEnabled") ?: false,
             )
         }
 

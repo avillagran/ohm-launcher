@@ -5,6 +5,9 @@ data class DistributionPolicy(
     val playStore: Boolean,
 ) {
     val allowLanIntegration: Boolean get() = !playStore
+    val allowSecureLink: Boolean get() = true
+    val allowHerdr: Boolean get() = true
+    val allowSecureThemes: Boolean get() = true
     val allowOmarchyPeerConnection: Boolean get() = true
     val allowClipboardSync: Boolean get() = !playStore
     val allowAllFilesAccess: Boolean get() = !playStore

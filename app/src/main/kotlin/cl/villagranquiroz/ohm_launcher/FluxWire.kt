@@ -99,10 +99,11 @@ internal object FluxWire {
         val body = JSONObject().put("deviceId", id).put("deviceName", name.take(32))
             .put("deviceType", "phone").put("protocolVersion", 8)
             .put("incomingCapabilities", JSONArray().apply {
-                if (!playStore) { put(MPRIS); put(SHARE); put(REMOTE_INPUT_STATE); put(OMARCHY_THEME); put(OMARCHY_THEME_SELECTED); put(FluxWallpaper.TYPE) }
+                put(FluxHerdr.TYPE)
+                if (!playStore) { put(MPRIS); put(SHARE); put(CLIPBOARD); put(NOTIFICATION); put("kdeconnect.findmyphone.request"); put(REMOTE_INPUT_STATE); put(OMARCHY_THEME); put(OMARCHY_THEME_SELECTED); put(FluxWallpaper.TYPE) }
             })
-            .put("outgoingCapabilities", JSONArray().put(SHARE).put(PING).put(CLIPBOARD).put(BATTERY).apply {
-                if (!playStore) { put(NOTIFICATION); put(SCREEN); put(MPRIS_REQUEST); put(TUNNEL); put(REMOTE_INPUT_REQUEST); put(INPUT_APPROVAL); put(OMARCHY_THEME_SELECT); put(FluxWallpaper.TYPE) }
+            .put("outgoingCapabilities", JSONArray().put(FluxHerdr.TYPE).apply {
+                if (!playStore) { put(SHARE); put(PING); put(CLIPBOARD); put(BATTERY); put(NOTIFICATION); put(SCREEN); put(MPRIS_REQUEST); put(TUNNEL); put(REMOTE_INPUT_REQUEST); put(INPUT_APPROVAL); put(OMARCHY_THEME_SELECT); put(FluxWallpaper.TYPE) }
             })
         if (target != null) body.put("targetDeviceId", target).put("targetProtocolVersion", 8)
         for (key in listOf("incomingCapabilities", "outgoingCapabilities")) {

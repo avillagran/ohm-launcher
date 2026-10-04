@@ -177,6 +177,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pluginRepository: PluginRepository
     private lateinit var runtimeWidgetStore: RuntimeWidgetStore
     private lateinit var notificationStore: OmarchyNotificationStore
+    private var fluxRingtone: android.media.Ringtone? = null
+    private var fluxRingSession: FluxSession? = null
+    private var fluxRingStop: Runnable? = null
+    private var lastFluxRingAt = -10_000L
     private lateinit var screenCapture: ScreenCaptureController
     private lateinit var quakeTerminal: TermuxQuakeTerminalView
     private lateinit var appWidgetHost: AndroidAppWidgetHostController
@@ -186,9 +190,11 @@ class MainActivity : AppCompatActivity() {
     private var pendingAudioPermission: ((Boolean) -> Unit)? = null
     private var watcher: FileObserver? = null
     private val pluginWatchers = mutableListOf<FileObserver>()
-    private var apiServer: LocalApiServer? = null
+    @Volatile private var apiServer: LocalApiServer? = null
     private var lanAdvertiser: OmarchyLanAdvertiser? = null
     private val connectionState = OmarchyConnectionState()
+    private val httpLink = OmarchyHttpLink()
+    private val clipboardOwner = Any()
     private val peerClient = OmarchyPeerClient()
     private var fluxDiscovery: FluxDiscovery? = null
     @Volatile private var fluxResponder: FluxLanResponder? = null
@@ -297,15 +303,8 @@ class MainActivity : AppCompatActivity() {
     private val screenFrames = LatestScreenFrameStore()
     private val peerProbe = object : Runnable {
         override fun run() {
-            val peer = connectionState.peer ?: return
-            io.execute {
-                when (peerClient.probeStatus(peer)) {
-                    false -> runOnUiThread(::disconnectPeer)
-                    true -> syncThemeFromPeer(peer)
-                    null -> Unit
-                }
-            }
-            mainHandler.postDelayed(this, PEER_PROBE_INTERVAL_MS)
+            val attempt = httpLink.attempt ?: return
+            checkHttpLink(attempt, register = httpLink.result != OmarchyHttpResult.CONNECTED)
         }
     }
     private val pluginReload = Runnable { reloadPlugins() }
@@ -398,9 +397,18 @@ class MainActivity : AppCompatActivity() {
     // Keep the prior launcher registration slots stable across Activity recreation.
     private val legacyIncomingFluxSavePicker = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")) { _: Uri? -> }
+    // Append registration so existing saved picker keys retain their ownership.
+    private val omarchyQrScanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != RESULT_OK || isDestroyed) return@registerForActivityResult
+        val native = result.data?.data?.toString()?.let(OmarchyQrPayload::nativeUri)
+        if (native == null) root.showConfigError(getString(R.string.invalid_omarchy_link))
+        else handleDeepLink(Intent().setData(Uri.parse(native)))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OmarchyClipboardPermits.gate.claim(clipboardOwner)
+        OmarchyPeerWriteOwners.claim(clipboardOwner)
         fluxHomeOwner = savedInstanceState?.getBoolean("fluxHomeOwner", false) == true ||
             intent?.hasCategory(Intent.CATEGORY_HOME) == true
         // All prior keys, including completed launches, retain their request-code ownership.
@@ -526,6 +534,7 @@ class MainActivity : AppCompatActivity() {
         reloadPlugins()
         reloadRuntimeWidgets()
         root.submitNotifications(notificationStore.load())
+        updateHerdrAvatar()
         loadApps()
         handleDeepLink(intent)
     }
@@ -550,13 +559,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestFluxResponderOwnership() {
-        if (isDestroyed || fluxStopping || distributionPolicy.playStore) return
+        if (isDestroyed || fluxStopping || !linkTransportEnabled()) return
         FluxResponderOwners.registry.request(this, fluxHomeOwner,
             ::startOwnedFluxResponder, ::revokeFluxResponderOwnership)
     }
 
     private fun ownsFluxResponder(lease: FluxResponderLease): Boolean =
-        !isDestroyed && !fluxStopping && !distributionPolicy.playStore &&
+        !isDestroyed && !fluxStopping && linkTransportEnabled() &&
             fluxResponderLease === lease && FluxResponderOwners.registry.isCurrent(this, lease)
 
     private fun startOwnedFluxResponder(lease: FluxResponderLease) {
@@ -585,6 +594,8 @@ class MainActivity : AppCompatActivity() {
                     onFileOffer = { session, file -> if (ownsFluxResponder(lease)) onFluxIncomingFileOffer(session, file) },
                     onInputState = { session, enabled -> if (ownsFluxResponder(lease)) onFluxInputState(session, enabled) },
                     onThemeSelected = { session, result -> if (ownsFluxResponder(lease)) onFluxThemeSelected(session, result) },
+                    onBasic = { session, event -> if (ownsFluxResponder(lease)) onFluxBasic(session, event) },
+                    onHerdr = { session, event -> if (ownsFluxResponder(lease)) onFluxHerdr(session, event) },
                 )
                 if (!lease.attach(responder)) { responder.close(); return@execute }
                 val admitted = synchronized(fluxLivePeers) {
@@ -602,6 +613,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun revokeFluxResponderOwnership(lease: FluxResponderLease) {
         if (fluxResponderLease !== lease) return
+        stopFluxRing()
+        clearHerdr()
         val sessions = synchronized(fluxLivePeers) {
             fluxResponderLease = null
             fluxResponder = null // The revoked lease closes its attached responder outside the registry monitor.
@@ -636,6 +649,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         fluxForeground = false
+        if(distributionPolicy.playStore) FluxResponderOwners.registry.release(this)
         cancelPendingInputApproval()
         fluxApprovalCredential?.let { revokeInputApproval(it.first, it.second) }
         pendingFluxCredential = null
@@ -674,6 +688,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        stopFluxRing()
         openingBackgroundGallery = null
         wallpaperTemporarySession?.close();wallpaperTemporarySession=null
         wallpaperStates.clear()
@@ -694,6 +709,11 @@ class MainActivity : AppCompatActivity() {
         pluginWatchers.forEach(FileObserver::stopWatching)
         pluginWatchers.clear()
         mainHandler.removeCallbacks(peerProbe)
+        httpLink.clear()
+        OmarchyPeerWriteOwners.release(clipboardOwner)
+        OmarchyClipboardPermits.gate.clear(clipboardOwner)
+        if (OmarchyClipboardPermits.gate.permit == null)
+            stopService(Intent(this, ClipboardMonitorService::class.java))
         mainHandler.removeCallbacks(pluginReload)
         fluxDiscovery?.close()
         fluxDiscovery = null
@@ -892,6 +912,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun readOmarchyQr() {
+        if (!BuildConfig.PLAY_STORE_DISTRIBUTION) {
+            omarchyQrScanner.launch(Intent(this, OmarchyQrActivity::class.java))
+            return
+        }
         val camera = Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
         if (camera.resolveActivity(packageManager) == null) {
             Toast.makeText(this, R.string.camera_unavailable, Toast.LENGTH_LONG).show()
@@ -1637,11 +1661,12 @@ class MainActivity : AppCompatActivity() {
         startApiServer()
     }
 
-    private fun applyOmarchyTheme(payload: JSONObject) {
+    private fun applyOmarchyTheme(payload: JSONObject, allowed: () -> Boolean = { !isDestroyed }) {
+        if(!allowed()) return
         val normalized = withDesktopTextColor(payload)
         val updated = settingsStore.updateOmarchyTheme(normalized)
         SettingsUiDelivery({ runOnUiThread(it) }, settingsStore::read).post(
-            { !isDestroyed },
+            allowed,
         ) { latest ->
             currentSettings = latest
             root.submitSettings(latest)
@@ -1891,6 +1916,7 @@ class MainActivity : AppCompatActivity() {
                 currentSettings = settings
                 root.submitSettings(settings)
                 applySystemTheme(settings)
+                updateClipboardMonitoring()
             }
         }
     }
@@ -1934,8 +1960,8 @@ class MainActivity : AppCompatActivity() {
             root.showConfigError(getString(R.string.invalid_omarchy_link))
             return
         }
+        // A recreated activity must restore the stored peer, not replay an older QR Intent.
         connectPeer(peer, persist = true)
-        root.showPeerUri(uri)
     }
 
     private fun restorePeer() {
@@ -1950,37 +1976,137 @@ class MainActivity : AppCompatActivity() {
 
     private fun connectPeer(peer: OmarchyPeer, persist: Boolean) {
         if (!distributionPolicy.allowOmarchyPeerConnection) return
-        connectionState.connect(peer, replace = true)
-        if (distributionPolicy.allowClipboardSync) {
-            ContextCompat.startForegroundService(
-                this,
-                Intent(this, ClipboardMonitorService::class.java)
-                    .putExtra("peerIp", peer.host)
-                    .putExtra("peerPort", peer.port)
-                    .putExtra("peerToken", peer.token),
-            )
-        }
+        val attempt = httpLink.begin(peer)
+        val pendingIntent = if(persist) this.intent else null
+        val pendingUri = pendingIntent?.data
+        connectionState.disconnect()
+        stopScreenShare()
+        updateClipboardMonitoring()
         mainHandler.removeCallbacks(peerProbe)
-        mainHandler.postDelayed(peerProbe, PEER_PROBE_INTERVAL_MS)
+        showHttpLinkStatus(null)
         io.execute {
-            if (persist) persistPeer(peer)
-            peerClient.notify(
-                peer,
-                preferredLanIp(),
-                apiServer?.boundPort ?: API_PORT,
-                Build.MODEL.ifBlank { "OhmLauncher" },
-                apiSessionToken,
-            )
-            syncThemeFromPeer(peer)
+            if (!httpLink.isCurrent(attempt) || isDestroyed) return@execute
+            if (persist && runCatching { settingsStore.updatePeerIf(peer) {
+                !isDestroyed && OmarchyPeerWriteOwners.current(clipboardOwner) && httpLink.isCurrent(attempt)
+            } }.getOrDefault(false).not()) {
+                finishHttpLink(attempt, OmarchyHttpResult.SAVE_FAILED)
+                return@execute
+            }
+            if(persist) runOnUiThread {
+                if(!isDestroyed && httpLink.isCurrent(attempt) && this.intent === pendingIntent && pendingIntent?.data == pendingUri)
+                    pendingIntent?.data = null
+            }
+            performHttpCheck(attempt, register = true)
         }
     }
 
+    private fun checkHttpLink(attempt: OmarchyHttpLink.Attempt, register: Boolean) {
+        io.execute { performHttpCheck(attempt, register) }
+    }
+
+    private fun performHttpCheck(attempt: OmarchyHttpLink.Attempt, register: Boolean) {
+        if (!httpLink.isCurrent(attempt) || isDestroyed) return
+        val server = apiServer
+        val endpoint = OmarchyCallbackEndpoint.resolve(attempt.peer, server?.isRunning == true, server?.boundPort ?: 0)
+        val result = if (endpoint == null) OmarchyHttpResult.ENDPOINT_UNAVAILABLE
+        else if (register) peerClient.notifyResult(attempt.peer, endpoint.ip, endpoint.port,
+            Build.MODEL.ifBlank { "OhmLauncher" }, apiSessionToken)
+        else peerClient.probeResult(attempt.peer, endpoint)
+        finishHttpLink(attempt, result, endpoint)
+    }
+
+    private fun finishHttpLink(attempt: OmarchyHttpLink.Attempt, response: OmarchyHttpResult,
+        endpoint: OmarchyCallbackEndpoint? = null) {
+        runOnUiThread {
+            if (isDestroyed || !httpLink.isCurrent(attempt)) return@runOnUiThread
+            val result = if (response == OmarchyHttpResult.CONNECTED &&
+                (apiServer?.isRunning != true || apiServer?.boundPort != endpoint?.port))
+                OmarchyHttpResult.ENDPOINT_UNAVAILABLE else response
+            val previous = httpLink.result
+            if (!httpLink.finish(attempt, result)) return@runOnUiThread
+            if (result == OmarchyHttpResult.CONNECTED) connectionState.connect(attempt.peer, replace = true)
+            else { connectionState.disconnect(); stopScreenShare() }
+            updateClipboardMonitoring()
+            root.submitSettings(currentSettings)
+            root.refreshFluxMenu()
+            if (previous != result) showHttpLinkStatus(result)
+            mainHandler.removeCallbacks(peerProbe)
+            if (httpLink.nextCheck(attempt)) mainHandler.postDelayed(peerProbe, PEER_PROBE_INTERVAL_MS)
+            if (result == OmarchyHttpResult.CONNECTED) io.execute {
+                if (!isDestroyed && httpLink.isCurrent(attempt) && httpLink.result == OmarchyHttpResult.CONNECTED)
+                    syncThemeFromPeer(attempt.peer)
+            }
+        }
+    }
+
+    internal fun httpLinkStatusText(): String = httpLink.result.message(resources.configuration.locales[0].language == "es")
+
+    private fun showHttpLinkStatus(result: OmarchyHttpResult?) {
+        Toast.makeText(this, result.message(resources.configuration.locales[0].language == "es"), Toast.LENGTH_LONG).show()
+    }
+
+    internal fun retryOmarchyLink() {
+        val peer = currentSettings.omarchyPeer ?: return
+        connectPeer(peer, persist = false)
+    }
+
+    private fun updateClipboardMonitoring() {
+        val peer = connectionState.peer
+        if (!OmarchyClipboardPermits.gate.update(clipboardOwner, peer,
+            confirmed = httpLink.result == OmarchyHttpResult.CONNECTED && peer == currentSettings.omarchyPeer,
+            optIn = currentSettings.omarchyClipboardSyncEnabled, direct = distributionPolicy.allowClipboardSync)) return
+        if (OmarchyClipboardPermits.gate.permit != null) {
+            runCatching { ContextCompat.startForegroundService(this, Intent(this, ClipboardMonitorService::class.java)) }
+                .onFailure { OmarchyClipboardPermits.gate.clear(clipboardOwner) }
+        } else stopService(Intent(this, ClipboardMonitorService::class.java))
+    }
+
+    internal fun showOmarchyClipboardConsent() {
+        if (!distributionPolicy.allowClipboardSync) return
+        val attempt = httpLink.attempt ?: return
+        if (httpLink.result != OmarchyHttpResult.CONNECTED) { showHttpLinkStatus(httpLink.result); return }
+        val enabling = !currentSettings.omarchyClipboardSyncEnabled
+        val spanish = resources.configuration.locales[0].language == "es"
+        AlertDialog.Builder(this)
+            .setTitle(if (spanish) "Sincronizar portapapeles" else "Synchronize clipboard")
+            .setMessage(if (enabling) {
+                if (spanish) "Los textos que copies a partir de ahora se enviarán automáticamente a este PC. No se enviará el contenido actual."
+                else "Text you copy from now on will be sent automatically to this PC. The current clipboard will not be sent."
+            } else if (spanish) "¿Desactivar el envío automático al PC?" else "Disable automatic sending to this PC?")
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(if (enabling) R.string.enable else android.R.string.ok) { _, _ ->
+                if (!httpLink.isCurrent(attempt) || httpLink.result != OmarchyHttpResult.CONNECTED) return@setPositiveButton
+                // Disable immediately; enabling waits for successful persistence and a current ACK.
+                if (!enabling) {
+                    currentSettings = currentSettings.copy(omarchyClipboardSyncEnabled = false)
+                    updateClipboardMonitoring()
+                }
+                io.execute {
+                    val updated = runCatching { settingsStore.updateRaw { document ->
+                        check(httpLink.isCurrent(attempt) && PeerConfigEditor.read(document.toString()) == attempt.peer)
+                        document.put("omarchyClipboardSyncEnabled", enabling)
+                    } }
+                    runOnUiThread {
+                        if (isDestroyed || !httpLink.isCurrent(attempt)) return@runOnUiThread
+                        updated.onSuccess { currentSettings = it; root.submitSettings(it); updateClipboardMonitoring(); root.refreshFluxMenu() }
+                            .onFailure { showHttpLinkStatus(OmarchyHttpResult.SAVE_FAILED) }
+                    }
+                }
+            }.show()
+    }
+
     private fun syncThemeFromPeer(peer: OmarchyPeer) {
+        val attempt=httpLink.attempt?.takeIf { it.peer == peer } ?: return
+        if(httpLink.result != OmarchyHttpResult.CONNECTED || isDestroyed) return
         val palette = peerClient.fetchTheme(peer) ?: return
-        if (palette != OmarchyThemePalette.fromSettings(currentSettings.raw)) {
-            applyOmarchyTheme(palette.toJson())
-        } else {
-            palette.background?.let { syncBackgroundFromPeer(peer, it, palette.desktopBackground) }
+        httpLink.applyCurrent(attempt) {
+            if(!isDestroyed && currentSettings.omarchyPeer == peer) {
+                if (palette != OmarchyThemePalette.fromSettings(currentSettings.raw)) {
+                    applyOmarchyTheme(palette.toJson()) { !isDestroyed && httpLink.isCurrent(attempt) }
+                } else {
+                    palette.background?.let { syncBackgroundFromPeer(peer, it, palette.desktopBackground) }
+                }
+            }
         }
     }
 
@@ -2032,7 +2158,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun openFluxDesktop() {
-        if (!distributionPolicy.playStore) browseFluxPeers(null)
+        if(distributionPolicy.playStore) showSecureLinkConsent() else browseFluxPeers(null)
     }
 
     private fun showIncomingFluxPair(session: FluxSession, timestamp: Long, lease: FluxResponderLease) {
@@ -2067,7 +2193,7 @@ class MainActivity : AppCompatActivity() {
 
     /** User-started discovery: no background LAN service, companion app, or HTTP token. */
     private fun browseFluxPeers(text: String?) {
-        if (distributionPolicy.playStore) return
+        if (!linkTransportEnabled()) return
         fluxDiscovery?.close()
         val peers = linkedMapOf<String, FluxDiscovery.Endpoint>()
         val localFluxId = runCatching { FluxIdentity(applicationContext).deviceId }.getOrNull()
@@ -2104,6 +2230,7 @@ class MainActivity : AppCompatActivity() {
             discovery.start({ endpoint ->
                 runOnUiThread {
                     if (isDestroyed || !dialog.isShowing) return@runOnUiThread
+                    if (distributionPolicy.playStore && endpoint.dialect != FluxDialect.FLUX) return@runOnUiThread
                     if (endpoint.id == localFluxId || live.any { it.id == endpoint.id }) return@runOnUiThread
                     peers[endpoint.id] = endpoint
                     labels.clear()
@@ -2284,9 +2411,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onFluxRemoteUnpair(session: FluxSession, lease: FluxResponderLease? = null) {
+        runOnUiThread { removeHerdr(session) }
         if (lease != null && !ownsFluxResponder(lease)) { session.close(); return }
         runOnUiThread {
             if (lease != null && !ownsFluxResponder(lease)) return@runOnUiThread
+            if (fluxRingSession === session) stopFluxRing()
             if (FluxInputApprovalState.lost(pendingInputApproval?.session, session)) cancelPendingInputApproval()
             fluxApprovalCredential?.takeIf { it.first === session }?.let { revokeInputApproval(it.first, it.second) }
             if (fluxTouchpadSession === session) closeFluxTouchpad()
@@ -2313,6 +2442,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onFluxDisconnected(session: FluxSession) {
+        runOnUiThread { removeHerdr(session) }
         revokeIncomingFluxOffer(session)
         synchronized(fluxLivePeers) {
             fluxLivePeers.remove(session.id, session)
@@ -2327,6 +2457,7 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread {
             if (openingBackgroundGallery === session) openingBackgroundGallery = null
             if (FluxInputApprovalState.lost(pendingInputApproval?.session, session)) cancelPendingInputApproval()
+            if (fluxRingSession === session) stopFluxRing()
             fluxApprovalCredential?.takeIf { it.first === session }?.let { revokeInputApproval(it.first, it.second) }
             if (fluxTouchpadSession === session) closeFluxTouchpad()
             if (pendingFluxCredential?.second === session) pendingFluxCredential = null
@@ -2366,7 +2497,375 @@ class MainActivity : AppCompatActivity() {
             onFileOffer = { file -> onFluxIncomingFileOffer(session, file) },
             onInputState = { enabled -> onFluxInputState(session, enabled) },
             onThemeSelected = { result -> onFluxThemeSelected(session, result) },
+            onBasic = { event -> onFluxBasic(session, event) },
+            onHerdr = { event -> onFluxHerdr(session, event) },
         ) }.onFailure { onFluxDisconnected(session) }
+    }
+
+    private fun stopFluxRing() {
+        fluxRingStop?.let(mainHandler::removeCallbacks)
+        fluxRingStop = null
+        runCatching { fluxRingtone?.stop() }
+        fluxRingtone = null
+        fluxRingSession = null
+    }
+
+    private val linkPreferences by lazy { getSharedPreferences("ohm_secure_link_access",MODE_PRIVATE) }
+    private val linkConsentDialogs = mutableSetOf<FluxSession>()
+    private val revokedLinkScopes = mutableSetOf<String>()
+    @Volatile private var linkTransportRevoked = false
+    private val secureThemeCatalogs = mutableMapOf<FluxSession,HerdrEvent.Catalog>()
+    private fun linkTransportEnabled() = !linkTransportRevoked && (!distributionPolicy.playStore || linkPreferences.getBoolean("transport",false))
+    private fun linkScope(session: FluxSession) = session.id+":"+LinkSecure.fingerprint(session.certificate)
+
+    fun showSecureLinkConsent() {
+        AlertDialog.Builder(this).setTitle("Omarchy Link: Omi y Themes")
+            .setMessage("Conecta únicamente con tu PC mediante TLS y comparación de código. Omi muestra instancias, agentes y pendientes; Themes recibe paletas de colores como datos. Las respuestas que envíes llegan al agente elegido y pueden ser procesadas por su proveedor de IA. Los borradores se guardan sólo en este teléfono hasta enviar o descartar; los IDs permiten consultar entregas inciertas. El enlace Play funciona mientras Ohm está visible, sin acceso a terminales, SMS, portapapeles, archivos personales o notificaciones de otras apps.")
+            .setNegativeButton(android.R.string.cancel,null)
+            .setNeutralButton("Desactivar / borrar borradores") { _,_ ->
+                linkTransportRevoked=true
+                val saved=linkPreferences.edit().clear().commit()
+                fluxLivePeers.values.toList().forEach { it.revokeLinkDocuments();it.close() }
+                FluxResponderOwners.registry.release(this)
+                clearHerdr()
+                runCatching { herdrStore.clearDrafts() }
+                if(!saved) Toast.makeText(this,"Acceso cerrado en esta sesión; no se pudo guardar la revocación",Toast.LENGTH_LONG).show()
+            }
+            .setPositiveButton("Conectar con mi PC") { _,_ ->
+                if(!linkPreferences.edit().putBoolean("transport",true).commit()) return@setPositiveButton
+                linkTransportRevoked=false
+                requestFluxResponderOwnership()
+                browseFluxPeers(null)
+            }.show()
+    }
+
+    private fun showSecurePeerActions(session: FluxSession) {
+        if(fluxLivePeers[session.id] !== session || !session.paired || !session.isOpen()) return
+        if(!session.linkDocumentsApproved) { showLinkPeerConsent(session);return }
+        root.showFluxActionMenu(session.name,listOf(
+            OmarchyMenuEntry(NerdGlyph.DESKTOP,"Omi / Herdr",action=::showHerdr),
+            OmarchyMenuEntry(NerdGlyph.SYNC,"Themes cifrados",action={
+                val event=secureThemeCatalogs[session]
+                val catalog=event?.themes
+                if(!herdrCurrent(session) || event?.canSelectTheme != true || catalog == null) {
+                    Toast.makeText(this,"Activa el acceso firmado a Themes en Omarchy Link",Toast.LENGTH_LONG).show()
+                } else root.showOmarchyThemeSelector(catalog,previewLoader={ null },onApply={ choice ->
+                    if(herdrCurrent(session) && secureThemeCatalogs[session] === event) io.execute {
+                        runCatching { session.selectLinkTheme(choice.id) }.onFailure {
+                            runOnUiThread { Toast.makeText(this,"No se confirmó el cambio; actualiza Themes",Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                })
+            }),
+            OmarchyMenuEntry(NerdGlyph.LINK,"Acceso de este PC",action={showLinkPeerConsent(session)})
+        ),onCancelled={})
+    }
+
+    private fun showLinkPeerConsent(session: FluxSession) {
+        if(fluxLivePeers[session.id] !== session || !session.paired || !session.isOpen() || !linkConsentDialogs.add(session)) return
+        val scope=linkScope(session)
+        val reply=android.widget.CheckBox(this).apply {
+            text="Permitir respuestas humanas a agentes opt-in del PC";isChecked=linkPreferences.getBoolean(scope+":reply",false)
+            setPadding(32,16,32,16)
+        }
+        AlertDialog.Builder(this).setTitle("Omi y Themes: "+session.name)
+            .setMessage("Compartir el inventario y pendientes de las instancias seleccionadas y sincronizar colores con este PC. La respuesta se envía sólo al agente/sesión elegidos; el proveedor de IA configurado en el PC puede recibirla. Certificado:\n"+LinkSecure.fingerprint(session.certificate))
+            .setView(reply).setNegativeButton(android.R.string.cancel,null)
+            .setNeutralButton("Revocar") { _,_ ->
+                revokedLinkScopes.add(scope)
+                val saved=linkPreferences.edit().remove(scope).remove(scope+":reply").commit()
+                session.revokeLinkDocuments();removeHerdr(session)
+                runCatching { herdrStore.clearDrafts(herdrPeer(session)) }
+                if(!saved) Toast.makeText(this,"Acceso cerrado; no se pudo guardar la revocación",Toast.LENGTH_LONG).show()
+            }
+            .setPositiveButton("Activar Omi / Themes") { _,_ ->
+                if(fluxLivePeers[session.id] !== session || !session.paired || !session.isOpen()) return@setPositiveButton
+                if(!linkPreferences.edit().putBoolean(scope,true).putBoolean(scope+":reply",reply.isChecked).commit()) return@setPositiveButton
+                revokedLinkScopes.remove(scope)
+                session.approveLinkDocuments(reply.isChecked)
+                herdrStore.attach(herdrPeer(session),session,session.name)
+                herdrStates[session]?.let { herdrStore.apply(herdrPeer(session),session,it) }
+                readHerdrPane(session,FluxHerdr.CATALOG)
+                updateHerdrAvatar()
+            }.create().also { dialog ->
+                dialog.setOnDismissListener { linkConsentDialogs.remove(session) };dialog.show()
+            }
+    }
+
+    private val herdrStore by lazy { HerdrStore(HerdrJournalFile(filesDir.resolve("herdr/pending-v1.json"))) {
+        android.os.SystemClock.elapsedRealtime()
+    } }
+    private val herdrSessions = mutableSetOf<FluxSession>()
+    private val herdrStates = mutableMapOf<FluxSession,HerdrEvent.State>()
+    private var herdrDetailTarget: Pair<FluxSession, String>? = null
+    private var herdrRenderedAgent: HerdrAgent? = null
+    private var herdrDetailDialog: AlertDialog? = null
+    private var herdrReplyDialog: AlertDialog? = null
+    private var herdrPoll: Runnable? = null
+    private val herdrReadAt = mutableMapOf<Pair<FluxSession, String>, Long>()
+
+    private fun herdrPeer(session: FluxSession) = HerdrPeer(session.id,
+        java.security.MessageDigest.getInstance("SHA-256").digest(session.certificate.encoded)
+            .joinToString("") { "%02x".format(it.toInt() and 255) })
+
+    private fun herdrCurrent(session: FluxSession) = !isDestroyed && !fluxStopping &&
+        session.linkDocumentsApproved && fluxLivePeers[session.id] === session && session.paired && session.isOpen()
+
+    private fun readHerdrPane(session: FluxSession, pane: String) {
+        if (!herdrCurrent(session)) return
+        val key = session to pane
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - (herdrReadAt[key] ?: -1000L) < 500) return
+        herdrReadAt[key] = now
+        io.execute { runCatching { session.readHerdr(pane) } }
+    }
+
+    private fun onFluxHerdr(session: FluxSession, event: HerdrEvent) = runOnUiThread {
+        if(event is HerdrEvent.State && fluxLivePeers[session.id] === session && session.paired && session.isOpen()) herdrStates[session]=event
+        if(event is HerdrEvent.State && fluxLivePeers[session.id] === session && session.paired && session.isOpen()
+            && !session.linkDocumentsApproved && event.available) {
+            showLinkPeerConsent(session)
+            return@runOnUiThread
+        }
+        if (!herdrCurrent(session)) return@runOnUiThread
+        val peer = herdrPeer(session)
+        if (event is HerdrEvent.State) herdrStore.attach(peer, session, session.name)
+        if (!runCatching { herdrStore.apply(peer, session, event) }.getOrDefault(false)) return@runOnUiThread
+        when (event) {
+            is HerdrEvent.State -> {
+                if (!event.available) removeHerdr(session)
+                else {
+                    herdrSessions.add(session)
+                    readHerdrPane(session, FluxHerdr.CATALOG)
+                    invalidateHerdrDetail()
+                    scheduleHerdrPoll()
+                }
+            }
+            is HerdrEvent.Catalog -> {
+                secureThemeCatalogs[session]=event
+                event.theme?.let { palette ->
+                    if(palette != OmarchyThemePalette.fromSettings(currentSettings.raw)) io.execute {
+                        synchronized(fluxLivePeers) {
+                            if(herdrCurrent(session) && secureThemeCatalogs[session] === event)
+                                applyOmarchyTheme(palette.toJson()) { herdrCurrent(session) && secureThemeCatalogs[session] === event }
+                        }
+                    }
+                }
+                herdrStore.views().firstOrNull { it.peer == peer }?.deliveries?.filter { it.unresolved }?.forEach { row ->
+                    io.execute { runCatching { session.queryHerdrReceipt(row) } }
+                }
+                invalidateHerdrDetail()
+                updateHerdrAvatar()
+                root.refreshFluxMenu()
+            }
+            is HerdrEvent.Detail -> {
+                if (herdrDetailTarget == (session to event.agent.key) && herdrCurrent(session)) showHerdrDetail(session, event)
+            }
+            is HerdrEvent.Sent -> {
+                // Official "sent" is admission only; always read the durable
+                // receipt. No automatic resend, no terminal/Enter fallback.
+                if (event.error != null) Toast.makeText(this, "Herdr rechazó la respuesta", Toast.LENGTH_SHORT).show()
+                if (event.pane.startsWith("link:")) readHerdrPane(session, event.pane)
+            }
+        }
+    }
+
+    private fun scheduleHerdrPoll() {
+        if (herdrPoll != null) return
+        val task = object : Runnable {
+            override fun run() {
+                herdrSessions.toList().forEach { session ->
+                    if (herdrCurrent(session)) readHerdrPane(session, FluxHerdr.CATALOG) else removeHerdr(session)
+                }
+                herdrDetailTarget?.let { (session, key) -> readHerdrPane(session, "link:"+key) }
+                invalidateHerdrDetail(); updateHerdrAvatar()
+                if (herdrSessions.isEmpty() || isDestroyed) herdrPoll = null
+                else mainHandler.postDelayed(this, 5000)
+            }
+        }
+        herdrPoll = task
+        mainHandler.postDelayed(task, 5000)
+    }
+
+    private fun removeHerdr(session: FluxSession) {
+        herdrStates.remove(session)
+        secureThemeCatalogs.remove(session)
+        herdrSessions.remove(session); herdrStore.disconnect(herdrPeer(session),session)
+        herdrReadAt.keys.removeAll { it.first === session }
+        if (herdrDetailTarget?.first === session) {
+            herdrDetailTarget = null
+            herdrRenderedAgent = null
+            herdrDetailDialog?.dismiss(); herdrReplyDialog?.dismiss()
+        }
+        if (::root.isInitialized && !isDestroyed) { updateHerdrAvatar(); root.refreshFluxMenu() }
+    }
+
+    private fun clearHerdr() {
+        herdrPoll?.let(mainHandler::removeCallbacks); herdrPoll=null
+        herdrStore.disconnectAll(); herdrSessions.clear(); herdrReadAt.clear()
+        secureThemeCatalogs.clear()
+        herdrStates.clear()
+        herdrDetailTarget=null;herdrDetailDialog?.dismiss();herdrReplyDialog?.dismiss()
+        herdrRenderedAgent=null
+        if (::root.isInitialized && !isDestroyed) updateHerdrAvatar()
+    }
+
+    private fun updateHerdrAvatar() {
+        val views = herdrStore.views()
+        root.submitHerdrAttention(fluxLivePeers.values.any { it.linkDocumentsApproved } || views.any { it.instances.isNotEmpty() || it.deliveries.any { row -> row.unresolved || row.status == "draft" } },
+            views.sumOf { view -> view.instances.sumOf { it.agents.count { a -> a.attention } } })
+    }
+
+    private fun invalidateHerdrDetail() {
+        val target = herdrDetailTarget ?: return
+        val rendered = herdrRenderedAgent ?: return
+        if (!herdrCurrent(target.first) || herdrStore.agent(herdrPeer(target.first),target.first,target.second) != rendered) {
+            herdrDetailDialog?.dismiss(); herdrReplyDialog?.dismiss(); herdrRenderedAgent=null
+        } else {
+            val canReply = herdrStore.canReply(herdrPeer(target.first),target.first,rendered)
+            herdrDetailDialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = canReply
+            if (!canReply) herdrReplyDialog?.dismiss()
+        }
+    }
+
+    private fun selectHerdrTarget(session: FluxSession, key: String) {
+        if (herdrDetailTarget != (session to key)) {
+            herdrDetailDialog?.dismiss(); herdrReplyDialog?.dismiss(); herdrRenderedAgent=null
+        }
+        herdrDetailTarget=session to key
+        readHerdrPane(session,"link:"+key)
+    }
+
+    fun addHerdrWidget(desktopIndex: Int) {
+        editDesktopConfig { DesktopConfigEditor.appendHerdrWidget(it,desktopIndex) }
+    }
+
+    private fun currentHerdrSession(peer: HerdrPeer) = herdrSessions.firstOrNull { herdrPeer(it) == peer && herdrCurrent(it) }
+    fun showHerdr() {
+        val entries = herdrStore.views().map { view ->
+            OmarchyMenuEntry(NerdGlyph.DESKTOP,view.name,detail=if(currentHerdrSession(view.peer)==null) "Sin conexión" else "Conectado",childrenProvider={
+                val latest=herdrStore.views().firstOrNull { it.peer == view.peer }
+                val instances=latest?.instances.orEmpty().map { instance ->
+                    OmarchyMenuEntry(NerdGlyph.DESKTOP,instance.name,detail=instance.color,childrenProvider={
+                        val current=herdrStore.views().firstOrNull { it.peer == view.peer }?.instances?.firstOrNull { it.id == instance.id }
+                        current?.agents.orEmpty().sortedByDescending { it.attention }.map { agent ->
+                            OmarchyMenuEntry(NerdGlyph.DESKTOP,(if(agent.attention) "● " else "")+agent.title,detail=agent.status,action={
+                                currentHerdrSession(view.peer)?.let { selectHerdrTarget(it,agent.key) }
+                                    ?: Toast.makeText(this,"Herdr sin conexión; estado guardado",Toast.LENGTH_SHORT).show()
+                            })
+                        }.ifEmpty { listOf(OmarchyMenuEntry(NerdGlyph.DESKTOP,"Sin agentes actuales")) }
+                    })
+                }
+                val pending=latest?.deliveries.orEmpty().filter { it.unresolved || it.status == "draft" }.map { delivery ->
+                    OmarchyMenuEntry(NerdGlyph.DESKTOP,if(delivery.status=="draft") "Borrador" else "Respuesta "+delivery.id.take(8),detail=delivery.status,action={
+                        currentHerdrSession(view.peer)?.let { selectHerdrTarget(it,delivery.agent) }
+                    })
+                }
+                (instances+pending).ifEmpty { listOf(OmarchyMenuEntry(NerdGlyph.DESKTOP,"Sin instancias conectadas")) }
+            })
+        }.ifEmpty { listOf(OmarchyMenuEntry(NerdGlyph.DESKTOP,"Herdr sin conexión",detail="Selecciona las instancias y el acceso seguro en Omarchy Link")) }
+        root.showFluxActionMenu("Herdr",entries,onCancelled={})
+    }
+
+    private fun showHerdrDetail(session: FluxSession, detail: HerdrEvent.Detail) {
+        val peer = herdrPeer(session)
+        val canReply = herdrCurrent(session) && session.linkReplyApproved && herdrStore.canReply(peer,session,detail.agent)
+        herdrRenderedAgent = detail.agent
+        val message = buildString {
+            append(detail.agent.status)
+            if (detail.agent.attention) append(" · Requiere atención")
+            if (!canReply) append("\nRespuesta no disponible para este destino")
+            val receipts = detail.receipts.associate { it.id to it.status }.toMutableMap()
+            herdrStore.views().firstOrNull { it.peer == peer }?.deliveries?.filter { it.agent == detail.agent.key }
+                ?.forEach { receipts[it.id] = it.status }
+            receipts.forEach { (id,status) -> append("\n").append(id.take(8)).append(" · ").append(status) }
+            if (detail.receipts.any { it.status == "ambiguous" }) append("\nEntrega incierta: consulta el estado antes de volver a responder.")
+        }
+        if (herdrDetailDialog?.isShowing == true) {
+            herdrDetailDialog?.setMessage(message)
+            herdrDetailDialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = canReply
+            return
+        }
+        val builder = AlertDialog.Builder(this).setTitle(detail.agent.title).setMessage(message).setNegativeButton("Cerrar",null)
+        if (canReply) {
+            builder.setPositiveButton("Responder") compose@ { _, _ ->
+                if (!herdrCurrent(session)) return@compose
+                val input = EditText(this).apply {
+                    hint="Respuesta para este agente"; minLines=3; maxLines=8
+                    setText(herdrStore.draft(peer,detail.agent)?.draft.orEmpty())
+                }
+                input.addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                    override fun afterTextChanged(value: android.text.Editable?) {
+                        if(herdrCurrent(session) && session.linkReplyApproved)
+                            runCatching { herdrStore.saveDraft(peer,session,detail.agent,value.toString()) }
+                    }
+                })
+                herdrReplyDialog=AlertDialog.Builder(this).setTitle(detail.agent.title).setView(input)
+                    .setNegativeButton("Guardar borrador",null).setPositiveButton("Enviar") sendReply@ { _, _ ->
+                        if (!herdrCurrent(session) || !herdrStore.canReply(peer,session,detail.agent)) {
+                            Toast.makeText(this,"El destino cambió; actualiza el detalle",Toast.LENGTH_SHORT).show()
+                            return@sendReply
+                        }
+                        val text=input.text.toString()
+                        val delivery=runCatching { herdrStore.saveDraft(peer,session,detail.agent,text).id }.getOrNull() ?: return@sendReply
+                        if (runCatching {
+                            session.validateHerdrReply(detail.agent,delivery,text)
+                            herdrStore.record(peer,session,detail.agent,delivery)
+                        }.isFailure) {
+                            Toast.makeText(this,"No se pudo preparar la respuesta; actualiza el detalle",Toast.LENGTH_SHORT).show()
+                            return@sendReply
+                        }
+                        updateHerdrAvatar()
+                        io.execute {
+                            runCatching {
+                                check(herdrCurrent(session) && session.linkReplyApproved && herdrStore.claimFirstWrite(peer,session,detail.agent,delivery))
+                                session.replyHerdr(detail.agent,delivery,text)
+                            }.onFailure {
+                                runOnUiThread { Toast.makeText(this,"No se confirmó la admisión; consulta el recibo",Toast.LENGTH_SHORT).show() }
+                            }
+                        }
+                        // Retain the target for receipt reads, but do not claim
+                        // delivery from a successful TLS write or "sent".
+                        herdrDetailTarget=session to detail.agent.key
+                        mainHandler.postDelayed({ readHerdrPane(session,"link:"+detail.agent.key) },1000)
+                    }.create().also { it.show() }
+            }
+        }
+        herdrDetailDialog=builder.create().also { dialog ->
+            dialog.setOnDismissListener { if (herdrDetailDialog === dialog) herdrDetailDialog=null }
+            dialog.show()
+        }
+    }
+
+    private fun onFluxBasic(session: FluxSession, event: FluxBasicEvent) = runOnUiThread {
+        // Recheck after UI dispatch: a replaced or unpaired TLS session has no effects.
+        if (isDestroyed || fluxStopping || distributionPolicy.playStore ||
+            fluxLivePeers[session.id] !== session || !session.paired || !session.isOpen()) return@runOnUiThread
+        runCatching {
+            when (event) {
+                is FluxBasicEvent.Clipboard -> getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Omarchy Link", event.text))
+                is FluxBasicEvent.Notice -> {
+                    val id = UUID.nameUUIDFromBytes((session.id + ":" + event.id).toByteArray()).toString()
+                    notificationStore.receive(JSONObject().put("id", id).put("title", event.title)
+                        .put("message", event.text.ifBlank { event.title }).put("source", event.app))
+                    root.submitNotifications(notificationStore.load())
+                }
+                FluxBasicEvent.Ring -> {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastFluxRingAt < 10_000) return@runCatching
+                    lastFluxRingAt = now
+                    stopFluxRing()
+                    val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                    fluxRingtone = android.media.RingtoneManager.getRingtone(this, uri)
+                    fluxRingSession = session
+                    fluxRingtone?.play()
+                    fluxRingStop = Runnable { stopFluxRing() }.also { mainHandler.postDelayed(it, 5000) }
+                }
+            }
+        }.onFailure { android.util.Log.w("OhmFlux", "Desktop request could not be applied") }
     }
 
     private fun connectFlux(endpoint: FluxDiscovery.Endpoint, text: String?) {
@@ -2423,7 +2922,7 @@ class MainActivity : AppCompatActivity() {
                                                                 session.confirmPair { pin ->
                                                                     FluxSessionAuthorization.withPending(
                                                                         fluxLivePeers, pendingFluxPairs, session.id, session) {
-                                                                        check(!fluxStopping && !isDestroyed && !distributionPolicy.playStore)
+                                                                        check(!fluxStopping && !isDestroyed && linkTransportEnabled())
                                                                         pin()
                                                                         pendingFluxPairs.remove(session.id, session)
                                                                         registerFluxSession(session)
@@ -2453,7 +2952,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun registerFluxSession(session: FluxSession, lease: FluxResponderLease? = null) {
         val epoch = fluxSessionEpoch
-        session.bindLiveSession({ !isDestroyed && !distributionPolicy.playStore &&
+        session.bindLiveSession({ !isDestroyed && linkTransportEnabled() &&
             fluxSessionEpoch === epoch && (lease == null || ownsFluxResponder(lease)) &&
             fluxLivePeers[session.id] === session }, fluxLivePeers,
             { fluxThemeCatalogs.get(session.id, session)?.themes?.map { it.id }?.toSet() ?: emptySet() })
@@ -2485,6 +2984,10 @@ class MainActivity : AppCompatActivity() {
             }
             replaced.close()
         }
+        val scope=session.id+":"+LinkSecure.fingerprint(session.certificate)
+        if(session.paired && scope !in revokedLinkScopes && linkPreferences.getBoolean(scope,false)) {
+            session.approveLinkDocuments(linkPreferences.getBoolean(scope+":reply",false))
+        }
         session.onWallpaper { body -> receiveWallpaper(session,body) }
         android.util.Log.i("OhmFlux", "Wallpaper session capability=${session.supportsWallpaper}")
         fluxFileBridge.registered()
@@ -2495,7 +2998,12 @@ class MainActivity : AppCompatActivity() {
         currentSettings.omarchyPeer?.token?.isNotBlank() == true
 
     internal fun fluxMenuEntries(): List<OmarchyMenuEntry> {
-        if (distributionPolicy.playStore) return emptyList()
+        if (distributionPolicy.playStore) return listOf(
+            OmarchyMenuEntry(NerdGlyph.LINK,"Enlace seguro Omi / Themes",action=::showSecureLinkConsent),
+            OmarchyMenuEntry(NerdGlyph.DESKTOP,"Omi / Herdr",action=::showHerdr)
+        ) + fluxLivePeers.values.filter { it.paired && it.isOpen() }.map { session ->
+            OmarchyMenuEntry(NerdGlyph.DESKTOP,session.name,action={ showSecurePeerActions(session) })
+        }
         val captureStop = if (fluxScreenMirror == null) FluxScreenStops.currentId()?.let { id ->
             listOf(OmarchyMenuEntry(NerdGlyph.LINK, getString(R.string.flux_screen_stop),
                 action = { FluxScreenStops.stop(id) }))
@@ -2547,6 +3055,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showFluxActions(session: FluxSession, initialText: String?, closeAfter: Boolean) {
+        if(distributionPolicy.playStore) { showSecurePeerActions(session); return }
         if (!fluxAuthorized(session, FluxMenuPolicy.Action.SEND_TEXT)) {
             if (closeAfter) session.close()
             root.showConfigError(getString(R.string.flux_action_failed))
@@ -3757,16 +4266,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun disconnectPeer() {
         mainHandler.removeCallbacks(peerProbe)
+        httpLink.clear()
+        OmarchyClipboardPermits.gate.clear(clipboardOwner)
         stopScreenShare()
         stopService(Intent(this, ClipboardMonitorService::class.java))
         connectionState.disconnect()
         io.execute { persistPeer(null) }
     }
 
-    private fun persistPeer(peer: OmarchyPeer?) {
-        runCatching { settingsStore.updatePeer(peer) }
-            .onSuccess { currentSettings = it }
-    }
+    private fun persistPeer(peer: OmarchyPeer?): Boolean = runCatching { settingsStore.updatePeer(peer) }
+        .onSuccess { currentSettings = it }.isSuccess
 
     private fun preferredLanIp(): String = runCatching {
         NetworkInterface.getNetworkInterfaces().toList()

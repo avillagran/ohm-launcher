@@ -63,10 +63,14 @@ internal object FluxIncomingFileParser {
                 !Charsets.UTF_8.newEncoder().canEncode(name) ||
                 name.toByteArray(Charsets.UTF_8).size > 255 ||
                 name.any { it == '/' || it == '\\' || it.isISOControl() } ||
-                body.opt("open") != false || count != 1L || size != total ||
+                (body.has("open") && body.opt("open") != false) || count != 1L || size != total ||
                 size > MAX_BYTES || (tunnel == null && port !in 1739..1764) ||
                 (tunnel != null && !tunnel.matches(Regex("[0-9a-f]{24}")))) return null
-            if (body.has("lastModified") && positiveInteger(body.opt("lastModified")) == null) return null
+            // Official Flux sends UnixMilli(), including epoch/pre-epoch dates.
+            // This advisory metadata is never applied to the saved document.
+            if (body.has("lastModified") && body.opt("lastModified").let {
+                it !is Number || !it.toString().matches(Regex("-?[0-9]{1,19}")) || it.toString().toLongOrNull() == null
+            }) return null
             FluxIncomingFile(name, size, port.toInt(), tunnel)
         }.getOrNull()
     }

@@ -8,6 +8,32 @@ import org.junit.Test
 
 class PeerConfigEditorTest {
     @Test
+    fun newAndRotatedTokensRoundTripWithoutRetainingOldCredentialsOrConsent() {
+        val first = OmarchyPeer("desk.local", 8753, "desk", "synthetic-first")
+        val rotated = first.copy(token = "synthetic-rotated")
+        val stored = PeerConfigEditor.store("""{"future":9}""", first)
+        assertEquals(first, PeerConfigEditor.read(stored))
+        val enabled = JSONObject(stored).put("omarchyClipboardSyncEnabled", true).toString()
+        assertTrue(JSONObject(PeerConfigEditor.store(enabled, first)).getBoolean("omarchyClipboardSyncEnabled"))
+        val changed = PeerConfigEditor.store(enabled, rotated)
+        assertEquals(rotated, PeerConfigEditor.read(changed))
+        assertFalse(JSONObject(changed).getBoolean("omarchyClipboardSyncEnabled"))
+        assertEquals(9, JSONObject(changed).getInt("future"))
+        assertEquals("", PeerConfigEditor.read(PeerConfigEditor.store(changed, rotated.copy(token = "")))!!.token)
+    }
+
+    @Test
+    fun nestedMigrationReplacesTokenAndClearRevokesClipboardConsent() {
+        val source = """{"settings":{"keep":1,"omarchyPeer":{"ip":"desk","token":"old","future":2}},"omarchyClipboardSyncEnabled":true}"""
+        val replacement = OmarchyPeer("desk", 8753, "omarchy-pc", "new")
+        val stored = PeerConfigEditor.store(source, replacement)
+        assertEquals(replacement, PeerConfigEditor.read(stored))
+        assertEquals(2, JSONObject(stored).getJSONObject("omarchyPeer").getInt("future"))
+        val cleared = JSONObject(PeerConfigEditor.store(stored, null))
+        assertTrue(cleared.isNull("omarchyPeer"))
+        assertFalse(cleared.getBoolean("omarchyClipboardSyncEnabled"))
+    }
+    @Test
     fun storesAndClearsPeerWithoutChangingUnknownSettings() {
         val original = """{"accent":"#66e0ff","custom":{"keep":true}}"""
         val peer = OmarchyPeer("192.168.1.31", 8753, "desk one")

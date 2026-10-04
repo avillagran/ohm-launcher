@@ -53,8 +53,17 @@ class OmarchyPeerClient(
         launcherPort: Int,
         launcherName: String,
         apiToken: String,
-    ): Boolean {
-        if (launcherIp.isBlank() || launcherPort !in 1..65535 || launcherName.isBlank() || apiToken.isBlank()) return false
+    ): Boolean = notifyResult(peer, launcherIp, launcherPort, launcherName, apiToken) == OmarchyHttpResult.CONNECTED
+
+    fun notifyResult(
+        peer: OmarchyPeer,
+        launcherIp: String,
+        launcherPort: Int,
+        launcherName: String,
+        apiToken: String,
+    ): OmarchyHttpResult {
+        if (launcherIp.isBlank() || launcherPort !in 1..65535 || launcherName.isBlank() || apiToken.isBlank())
+            return OmarchyHttpResult.ENDPOINT_UNAVAILABLE
         val body = JSONObject()
             .put("ip", launcherIp)
             .put("port", launcherPort)
@@ -62,7 +71,34 @@ class OmarchyPeerClient(
             .put("apiToken", apiToken)
             .toString()
             .toByteArray(StandardCharsets.UTF_8)
-        return request(peer, "POST", "/omarchy/link", body) { it in 200..299 } ?: false
+        return request(peer, "POST", "/omarchy/link", body) { code, response ->
+            registrationResult(code, response, OmarchyCallbackEndpoint(launcherIp, launcherPort))
+        } ?: OmarchyHttpResult.UNREACHABLE
+    }
+
+    fun probeResult(peer: OmarchyPeer, endpoint: OmarchyCallbackEndpoint): OmarchyHttpResult =
+        request(peer, "GET", "/omarchy/link") { code, response -> registrationResult(code, response, endpoint) }
+            ?: OmarchyHttpResult.UNREACHABLE
+
+    private fun registrationResult(code: Int, response: String, endpoint: OmarchyCallbackEndpoint): OmarchyHttpResult {
+        if (code == 401 || code == 403) return OmarchyHttpResult.UNAUTHORIZED
+        if (code in 500..599) return OmarchyHttpResult.UNREACHABLE
+        if (code !in 200..299 || response.length > 16 * 1024) return OmarchyHttpResult.INVALID_RESPONSE
+        return runCatching {
+            val json = JSONObject(response)
+            when (json.opt("connected")) {
+                false -> OmarchyHttpResult.DISCONNECTED
+                true -> {
+                    val port = json.opt("peerPort") as? Number
+                    if (json.opt("peerIp") !is String || port == null || port.toDouble() != port.toInt().toDouble())
+                        OmarchyHttpResult.INVALID_RESPONSE
+                    else if (json.getString("peerIp") == endpoint.ip && port.toInt() == endpoint.port)
+                        OmarchyHttpResult.CONNECTED
+                    else OmarchyHttpResult.DISCONNECTED
+                }
+                else -> OmarchyHttpResult.INVALID_RESPONSE
+            }
+        }.getOrDefault(OmarchyHttpResult.INVALID_RESPONSE)
     }
 
     fun probe(peer: OmarchyPeer): Boolean = probeStatus(peer) == true
@@ -287,17 +323,20 @@ class OmarchyPeerClient(
         connection.instanceFollowRedirects = false
         connection.setRequestProperty("Connection", "close")
         if (peer.token.isNotEmpty()) connection.setRequestProperty("X-Omarchy-Link-Token", peer.token)
-        if (body != null) {
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", contentType)
-            connection.setFixedLengthStreamingMode(body.size)
-            connection.outputStream.use { it.write(body) }
+        try {
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", contentType)
+                connection.setFixedLengthStreamingMode(body.size)
+                connection.outputStream.use { it.write(body) }
+            }
+            val code = connection.responseCode
+            val stream = if (code >= 400) connection.errorStream else connection.inputStream
+            val response = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+            consume(code, response)
+        } finally {
+            connection.disconnect()
         }
-        val code = connection.responseCode
-        val stream = if (code >= 400) connection.errorStream else connection.inputStream
-        val response = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
-        connection.disconnect()
-        consume(code, response)
     }.getOrNull()
 
     private fun <T> request(

@@ -126,6 +126,19 @@ class DesktopConfigEditorTest {
         assertEquals(3, widgets.getJSONObject(0).getInt("h"))
     }
 
+    @Test fun addsOneHerdrWidgetPerDesktopAndPreservesExistingLayout() {
+        val source = """{"future":7,"desktops":[{"widgets":[{"type":"clock","x":2}]},{"widgets":[]}]}"""
+        val once = DesktopConfigEditor.appendHerdrWidget(source,0)
+        val twice = DesktopConfigEditor.appendHerdrWidget(once,0)
+        val other = DesktopConfigEditor.appendHerdrWidget(twice,1)
+        val root = JSONObject(other)
+        assertEquals(7,root.getInt("future"))
+        val widgets=root.getJSONArray("desktops").getJSONObject(0).getJSONArray("widgets")
+        assertEquals(2,widgets.length()); assertEquals(2,widgets.getJSONObject(0).getInt("x"))
+        assertEquals("herdr",widgets.getJSONObject(1).getString("type"))
+        assertEquals(1,root.getJSONArray("desktops").getJSONObject(1).getJSONArray("widgets").length())
+    }
+
     @Test
     fun deletesDesktopButNeverTheLastOne() {
         val source = """{"desktops":[{"name":"One","widgets":[]},{"name":"Two","widgets":[]}]}"""

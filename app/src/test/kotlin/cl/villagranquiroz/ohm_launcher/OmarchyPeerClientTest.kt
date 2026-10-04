@@ -103,8 +103,9 @@ class OmarchyPeerClientTest {
                     val body = CharArray(headers.getValue("content-length").toInt())
                     reader.read(body)
                     received[0] = "$request\n${headers["transfer-encoding"]}\n${String(body)}"
+                    val reply = """{"connected":true,"peerIp":"192.168.1.100","peerPort":8753}""".toByteArray()
                     client.getOutputStream().write(
-                        "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".toByteArray(),
+                        "HTTP/1.1 200 OK\r\nContent-Length: ${reply.size}\r\nConnection: close\r\n\r\n".toByteArray() + reply,
                     )
                 }
             }

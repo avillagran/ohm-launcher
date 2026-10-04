@@ -17,6 +17,8 @@ object PeerConfigEditor {
         val nestedSettings = root.optJSONObject("settings")
         val previous = root.optJSONObject("omarchyPeer")
             ?: nestedSettings?.optJSONObject("omarchyPeer")
+        // Consent belongs to this exact peer/credential, never to a replacement QR.
+        if (read(source) != peer) root.put("omarchyClipboardSyncEnabled", false)
         nestedSettings?.remove("omarchyPeer")
 
         if (peer == null) {
@@ -26,6 +28,7 @@ object PeerConfigEditor {
             peerJson.put("ip", peer.host)
             peerJson.put("port", peer.port)
             peerJson.put("id", peer.id)
+            peerJson.put("token", peer.token)
             root.put("omarchyPeer", peerJson)
         }
         return root.toString(2)

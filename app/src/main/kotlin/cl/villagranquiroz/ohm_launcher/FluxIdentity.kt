@@ -88,6 +88,10 @@ internal class FluxIdentity(context: Context) {
     /** Pairing remains gated by FluxSession's secured identity, CN match, and exact DER pin checks. */
     fun tlsContext(): SSLContext = createTlsContext(Material(key, certificate))
 
+    fun openLinkDocument(wrapper: org.json.JSONObject): String = LinkSecure.open(wrapper,certificate,key)
+    fun signLinkRequest(operation: String, request: org.json.JSONObject, challenge: String): org.json.JSONObject =
+        LinkSecure.proof(operation,request,challenge,key)
+
     internal data class Material(val privateKey: PrivateKey, val certificate: X509Certificate)
 
     companion object {

@@ -609,6 +609,22 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         renderDesktop()
     }
 
+    private var omiAvatar: View? = null
+
+    internal fun submitHerdrAttention(visible: Boolean, count: Int) {
+        omiAvatar?.let(::removeView)
+        omiAvatar = null
+        if (!visible) return
+        val avatar = OmiAvatarView(context, themeColor("accent", 0xFF66E0FF.toInt()), count).apply {
+            contentDescription = "Omi · Herdr · $count pendientes"
+            setOnClickListener { (context as? MainActivity)?.showHerdr() }
+        }
+        omiAvatar = avatar
+        addView(avatar, LayoutParams(dp(52), dp(52), Gravity.BOTTOM or Gravity.RIGHT).apply {
+            bottomMargin = dp(60); rightMargin = dp(18)
+        })
+    }
+
     fun refreshAudioCapture() = ttfx.refreshAudioCapture()
 
 
@@ -631,7 +647,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     }
 
     fun showPeerUri(uri: Uri) {
-        Toast.makeText(context, "Omarchy: $uri", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Omarchy: ${uri.host}:${uri.port}", Toast.LENGTH_LONG).show()
     }
 
     private fun setWidgetEditing(enabled: Boolean) {
@@ -783,6 +799,11 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         "apps_grid" -> appStrip(apps.take(node.raw.optInt("limit", 8)))
         "plugin_widget" -> renderPlugin(node.raw.optString("pluginId"))
         "system_widget" -> renderSystemWidget(node.raw)
+        "herdr" -> OmiAvatarView(context, themeColor("accent", 0xFF66E0FF.toInt()), 0).apply {
+            minimumWidth = dp(52); minimumHeight = dp(52)
+            contentDescription = "Omi · Herdr"
+            setOnClickListener { (context as? MainActivity)?.showHerdr() }
+        }
         "omarchy_notify" -> OmarchyNotifyView(
             context = context,
             messages = omarchyNotifications,
@@ -2823,11 +2844,20 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         val syncedTheme = omarchyTheme
         val notSynced = context.getString(R.string.menu_not_synced)
         val omarchyChildren: () -> List<OmarchyMenuEntry> = { buildList {
+            if (settings.omarchyPeer != null) {
+                val spanish = resources.configuration.locales[0].language == "es"
+                add(OmarchyMenuEntry(NerdGlyph.LINK, "Omarchy Link", detail = activity.httpLinkStatusText(), action = activity::retryOmarchyLink))
+                if (!BuildConfig.PLAY_STORE_DISTRIBUTION) add(OmarchyMenuEntry(NerdGlyph.SYNC,
+                    if (spanish) "Sincronizar portapapeles" else "Synchronize clipboard",
+                    detail = if (settings.omarchyClipboardSyncEnabled) {
+                        if (spanish) "Activado" else "Enabled"
+                    } else if (spanish) "Desactivado" else "Disabled", action = activity::showOmarchyClipboardConsent))
+            }
             if (activity.hasLinkedOmarchyPeer() && PeerActionPolicy.supports(
                     PeerTransport.OMARCHY_LINK, PeerAction.SEND_TEXT, BuildConfig.PLAY_STORE_DISTRIBUTION)) {
                 add(OmarchyMenuEntry(NerdGlyph.LINK, context.getString(R.string.peer_share_title), action = activity::shareTextWithPeer))
             }
-            if (!BuildConfig.PLAY_STORE_DISTRIBUTION) addAll(activity.fluxMenuEntries())
+            addAll(activity.fluxMenuEntries())
             add(OmarchyMenuEntry(NerdGlyph.DOWN, context.getString(R.string.menu_install_omarchy_link), action = { activity.openOmarchyLinkInstallationPage() }))
             add(OmarchyMenuEntry(NerdGlyph.CAMERA, context.getString(R.string.menu_read_qr), action = { activity.readOmarchyQr() }))
             if (!BuildConfig.PLAY_STORE_DISTRIBUTION) {
@@ -2893,11 +2923,13 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
             OmarchyMenuEntry(
                 NerdGlyph.ADD,
                 context.getString(R.string.menu_add),
-                children = listOf(
-                    OmarchyMenuEntry(NerdGlyph.WIDGETS, context.getString(R.string.menu_android_widget), action = { activity.showSystemWidgetPicker(desktopIndex) }),
-                    OmarchyMenuEntry(NerdGlyph.PUZZLE, context.getString(R.string.menu_plugin), action = { activity.showPluginPicker(desktopIndex) }),
-                    OmarchyMenuEntry(NerdGlyph.BELL, context.getString(R.string.omarchy_notify), action = { activity.addOmarchyNotifyWidget(desktopIndex) }),
-                ),
+                children = buildList {
+                    add(OmarchyMenuEntry(NerdGlyph.WIDGETS, context.getString(R.string.menu_android_widget), action = { activity.showSystemWidgetPicker(desktopIndex) }))
+                    add(OmarchyMenuEntry(NerdGlyph.PUZZLE, context.getString(R.string.menu_plugin), action = { activity.showPluginPicker(desktopIndex) }))
+                    add(OmarchyMenuEntry(NerdGlyph.BELL, context.getString(R.string.omarchy_notify), action = { activity.addOmarchyNotifyWidget(desktopIndex) }))
+                    if (!BuildConfig.PLAY_STORE_DISTRIBUTION)
+                        add(OmarchyMenuEntry(NerdGlyph.DESKTOP, "Omi · Herdr", action = { activity.addHerdrWidget(desktopIndex) }))
+                },
             ),
             OmarchyMenuEntry(
                 NerdGlyph.LINK,

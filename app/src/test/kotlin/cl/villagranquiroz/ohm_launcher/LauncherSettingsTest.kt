@@ -9,6 +9,18 @@ import org.junit.Test
 
 class LauncherSettingsTest {
     @Test
+    fun peerTokenAndExplicitClipboardConsentSurviveSerializationButNotPeerReplacement() {
+        val settings = LauncherSettings.parse("""{"omarchyPeer":{"ip":"desk","port":8753,"id":"desk","token":"synthetic-new"},"omarchyClipboardSyncEnabled":true}""")
+        val restored = LauncherSettings.parse(settings.toJson())
+        assertEquals(settings.omarchyPeer, restored.omarchyPeer)
+        assertTrue(restored.omarchyClipboardSyncEnabled)
+        assertFalse(LauncherSettings.parse("{}").omarchyClipboardSyncEnabled)
+        assertFalse(LauncherSettings.parse("""{"omarchyClipboardSyncEnabled":"true"}""").omarchyClipboardSyncEnabled)
+        val replaced = restored.copy(omarchyPeer = restored.omarchyPeer!!.copy(token = "rotated"))
+        assertFalse(LauncherSettings.parse(replaced.toJson()).omarchyClipboardSyncEnabled)
+        assertEquals("rotated", LauncherSettings.parse(replaced.toJson()).omarchyPeer!!.token)
+    }
+    @Test
     fun movingLauncherBarsChangesOnlyTheSelectedBarEdge() {
         val initial = LauncherSettings.parse("{}")
 

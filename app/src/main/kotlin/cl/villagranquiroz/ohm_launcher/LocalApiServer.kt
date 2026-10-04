@@ -89,7 +89,7 @@ class LocalApiServer(
         private set
 
     @Volatile
-    var boundPort: Int = port
+    var boundPort: Int = 0
         private set
 
     private var socket: ServerSocket? = null
@@ -100,8 +100,9 @@ class LocalApiServer(
     @Synchronized
     fun start() {
         if (isRunning) return
+        val server = ServerSocket()
         try {
-            val server = ServerSocket().apply {
+            server.apply {
                 reuseAddress = true
                 bind(InetSocketAddress(InetAddress.getByName(if (lanMode) "0.0.0.0" else "127.0.0.1"), port))
             }
@@ -117,14 +118,19 @@ class LocalApiServer(
                 start()
             }
         } catch (_: Exception) {
+            runCatching { server.close() }
+            workers?.shutdownNow()
+            workers = null
             isRunning = false
             socket = null
+            boundPort = 0
         }
     }
 
     @Synchronized
     fun stop() {
         isRunning = false
+        boundPort = 0
         try {
             socket?.close()
         } catch (_: Exception) {

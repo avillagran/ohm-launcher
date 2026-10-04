@@ -193,6 +193,15 @@ object DesktopConfigEditor {
         return root.toString(2)
     }
 
+    fun appendHerdrWidget(source: String, desktopIndex: Int): String {
+        val root = JSONObject(source)
+        val widgets = widgetsAt(root, desktopIndex)
+        if ((0 until widgets.length()).none { widgets.optJSONObject(it)?.optString("type") == "herdr" }) {
+            widgets.put(JSONObject().put("type", "herdr").put("w", 1).put("h", 1).put("span", 1))
+        }
+        return root.toString(2)
+    }
+
     fun appendWidget(source: String, desktopIndex: Int, widget: JSONObject): String {
         val root = JSONObject(source)
         widgetsAt(root, desktopIndex).put(JSONObject(widget.toString()))
