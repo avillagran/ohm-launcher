@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Herdr-Konfiguration</string>
+    <string name="herdr_config_description">Lokale Anzeigeentwürfe erstellen und bearbeiten. Sie bleiben auf diesem Gerät, bis du sie ausdrücklich mit deinem PC synchronisierst.</string>
+    <string name="herdr_config_add">Hinzufügen</string>
+    <string name="herdr_config_edit">Auswahl bearbeiten</string>
+    <string name="herdr_config_delete">Auswahl löschen</string>
+    <string name="herdr_config_save">Entwurf speichern</string>
+    <string name="herdr_config_cancel">Abbrechen</string>
+    <string name="herdr_config_name">Name</string>
+    <string name="herdr_config_color">Farbe</string>
+    <string name="herdr_config_name_hint">Anzeigename</string>
+    <string name="herdr_config_color_hint">Farbe, zum Beispiel #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Lokaler Entwurf · Nicht synchronisiert</string>
+    <string name="herdr_config_empty">Noch keine lokalen Entwürfe.</string>
+    <string name="herdr_config_select_first">Wähle zuerst einen Entwurf aus.</string>
+    <string name="herdr_config_validation_error">Prüfe den Namen und gib eine Farbe im Format #RRGGBB ein. Gespeicherte Entwürfe wurden nicht geändert.</string>
+    <string name="herdr_config_saved">Entwurf auf diesem Gerät gespeichert.</string>
+    <string name="herdr_config_deleted">Lokaler Entwurf gelöscht.</string>
+</resources>

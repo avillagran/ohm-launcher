@@ -1,0 +1,4 @@
+<resources>
+    <string name="omi_open_in_quake">Quake에서 세션 열기</string>
+    <string name="omi_quake_read_only">원격 Herdr 세션 · 읽기 전용</string>
+</resources>

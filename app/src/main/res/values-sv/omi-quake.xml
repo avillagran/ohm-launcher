@@ -1,0 +1,4 @@
+<resources>
+    <string name="omi_open_in_quake">Öppna session i Quake</string>
+    <string name="omi_quake_read_only">Fjärrsession i Herdr · skrivskyddad</string>
+</resources>

@@ -15,6 +15,12 @@
     <string name="menu_delete">Видалити</string>
     <string name="menu_desktops">Робочі столи</string>
     <string name="menu_personalize">Персоналізація</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">Показувати Omi на робочому столі</string>
+    <string name="omi_badge_style">Індикатор сповіщень</string>
+    <string name="omi_badge_balloon">Бульбашка з числом</string>
+    <string name="omi_badge_dot">Крапка</string>
+    <string name="omi_badge_none">Немає</string>
     <string name="menu_exit_edit">Завершити редагування</string>
     <string name="menu_edit_widgets">Редагувати віджети</string>
     <string name="menu_desktop">Робочий стіл</string>

@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · projekt och agenter</string>
+    <string name="omi_configure_herdr">Konfigurera Herdr</string>
+    <string name="omi_configure_herdr_summary">Anslut Herdr och hantera PC-åtkomst</string>
+    <string name="omi_no_hosts">Inga Herdr-värdar är tillgängliga</string>
+    <string name="omi_no_projects">Inga aktuella projekt har observerats</string>
+    <string name="omi_no_agents">Inga aktuella agenter har observerats</string>
+    <string name="omi_host_connected">Ansluten</string>
+    <string name="omi_host_offline">Frånkopplad</string>
+    <string name="omi_project_current">Aktuell</string>
+    <string name="omi_project_stale">Föråldrad observation</string>
+    <string name="omi_project_offline">Frånkopplad</string>
+    <string name="omi_activity_line">Aktivitet · %1$s</string>
+    <string name="omi_last_message_line">Senaste meddelandet · %1$s</string>
+    <string name="omi_metadata_unavailable">Inte tillgänglig</string>
+    <string name="omi_agent_accessibility">%1$s, %2$s</string>
+    <string name="omi_agent_working">Arbetar</string>
+    <string name="omi_agent_blocked">Uppmärksamhet krävs</string>
+    <string name="omi_agent_done">Klar</string>
+    <string name="omi_agent_idle">Inaktiv</string>
+    <string name="omi_agent_unknown">Okänd status</string>
+    <string name="omi_pending_deliveries">Väntande svar</string>
+    <string name="omi_pending_accessibility">Väntande svar %1$s, %2$s</string>
+    <string name="omi_pending_delivery_line">Svar %1$s · %2$s</string>
+    <string name="omi_delivery_draft">Utkast</string>
+    <string name="omi_delivery_queued">Köad · inte bekräftad</string>
+    <string name="omi_delivery_claimed">Övertagen · inte slutförd</string>
+    <string name="omi_delivery_ambiguous">Osäkert · kontrollera leveranskvitto</string>
+    <string name="omi_delivery_unconfirmed">Inte bekräftat · kontrollera leveranskvitto</string>
+</resources>

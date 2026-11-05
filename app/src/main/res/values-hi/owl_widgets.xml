@@ -1,0 +1,7 @@
+<resources>
+    <string name="menu_owl_widgets">OWL · Omalauncher</string>
+    <string name="owl_clock">घड़ी</string>
+    <string name="owl_battery">बैटरी</string>
+    <string name="owl_widget_unavailable">OWL विजेट उपलब्ध नहीं है</string>
+    <string name="owl_no_space">इस विजेट के लिए जगह नहीं है। पहले कोई दूसरा विजेट हटाएँ या स्थान बदलें।</string>
+</resources>

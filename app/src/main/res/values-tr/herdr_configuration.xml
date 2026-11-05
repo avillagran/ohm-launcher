@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Herdr yapılandırması</string>
+    <string name="herdr_config_description">Yerel görüntü taslakları oluşturun ve düzenleyin. PC’nizle açıkça eşitleyene kadar bu cihazda kalırlar.</string>
+    <string name="herdr_config_add">Ekle</string>
+    <string name="herdr_config_edit">Seçileni düzenle</string>
+    <string name="herdr_config_delete">Seçileni sil</string>
+    <string name="herdr_config_save">Taslağı kaydet</string>
+    <string name="herdr_config_cancel">İptal</string>
+    <string name="herdr_config_name">Ad</string>
+    <string name="herdr_config_color">Renk</string>
+    <string name="herdr_config_name_hint">Görünen ad</string>
+    <string name="herdr_config_color_hint">Renk, ör. #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Yerel taslak · Eşitlenmedi</string>
+    <string name="herdr_config_empty">Henüz yerel taslak yok.</string>
+    <string name="herdr_config_select_first">Önce bir taslak seçin.</string>
+    <string name="herdr_config_validation_error">Adı kontrol edin ve #RRGGBB biçiminde renk girin. Kayıtlı taslaklarınız değiştirilmedi.</string>
+    <string name="herdr_config_saved">Taslak bu cihaza kaydedildi.</string>
+    <string name="herdr_config_deleted">Yerel taslak silindi.</string>
+</resources>

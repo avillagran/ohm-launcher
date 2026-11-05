@@ -7,6 +7,49 @@ import org.junit.Test
 
 class AppWidgetContractTest {
     @Test
+    fun recreatedOwnerCompletesOriginalRequestWithoutAllocatingAgain() {
+        val host = FakeIdHost()
+        val binder = FakeBinder(bindAllowed = false)
+        val original = AppWidgetBindingCoordinator(host, binder)
+        original.request("com.example.clock/.ClockWidget")
+        val recreated = AppWidgetBindingCoordinator(host, binder)
+        assertTrue(recreated.restorePending(41, "com.example.clock/.ClockWidget"))
+        binder.boundIds += 41
+
+        assertEquals(AppWidgetBindingCompletion.Bound(41, "com.example.clock/.ClockWidget"),
+            recreated.complete(41, approved = true))
+        assertEquals(1, host.allocations)
+        assertEquals(AppWidgetBindingCompletion.UnknownRequest(41), recreated.complete(41, true))
+        assertTrue(host.deletedIds.isEmpty())
+    }
+
+    @Test
+    fun recreatedOwnerCleansUpWhenPermissionIsCancelled() {
+        val host = FakeIdHost()
+        val coordinator = AppWidgetBindingCoordinator(host, FakeBinder(bindAllowed = false))
+        assertTrue(coordinator.restorePending(41, "com.example.clock/.ClockWidget"))
+        assertEquals(AppWidgetBindingCompletion.Failed(41, "com.example.clock/.ClockWidget"),
+            coordinator.complete(41, approved = false))
+        assertEquals(listOf(41), host.deletedIds)
+        assertEquals(0, host.allocations)
+    }
+
+    @Test
+    fun restoringDoesNotReplaceAnotherProviderOrAcceptInvalidState() {
+        val host = FakeIdHost()
+        val coordinator = AppWidgetBindingCoordinator(host, FakeBinder(bindAllowed = false))
+        assertTrue(coordinator.restorePending(41, "com.example.clock/.ClockWidget"))
+        assertTrue(coordinator.restorePending(41, "com.example.clock/.ClockWidget"))
+        assertTrue(!coordinator.restorePending(41, "com.example.other/.OtherWidget"))
+        assertTrue(!coordinator.restorePending(-1, "com.example.clock/.ClockWidget"))
+        assertTrue(!coordinator.restorePending(0, "com.example.clock/.ClockWidget"))
+        assertTrue(!coordinator.restorePending(42, "invalid"))
+        assertEquals(AppWidgetBindingCompletion.Failed(41, "com.example.clock/.ClockWidget"),
+            coordinator.complete(41, false))
+        assertEquals(listOf(41), host.deletedIds)
+    }
+
+    @Test
     fun parsesRelativeProviderComponent() {
         val config = AppWidgetProviderConfig.parse("com.example.clock/.ClockWidget")
 

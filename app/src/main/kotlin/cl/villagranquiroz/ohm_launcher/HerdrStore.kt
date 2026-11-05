@@ -3,8 +3,6 @@ package cl.villagranquiroz.ohm_launcher
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 internal data class HerdrPeer(val id: String, val fingerprint: String)
 internal data class HerdrDelivery(val peer: HerdrPeer, val id: String, val agent: String,
@@ -20,15 +18,17 @@ internal interface HerdrJournal {
 }
 
 /** Private intent metadata and unsent drafts only; attempted message bodies are removed. */
-internal class HerdrJournalFile(private val file: File) : HerdrJournal {
+internal class HerdrJournalFile(
+    private val file: File,
+    private val io: HerdrJournalIo = AndroidHerdrJournalIo,
+) : HerdrJournal {
     private val id = Regex("[0-9a-f]{32,64}")
     private val ref = Regex("[0-9a-f]{64}")
     private val statuses = setOf("draft", "unconfirmed", "queued", "claimed", "settled", "failed", "cancelled", "ambiguous")
     override fun load(): List<HerdrDelivery> {
-        check(!Files.isSymbolicLink(file.toPath()))
-        if (!file.exists()) return emptyList()
-        check(file.isFile && file.length() <= 256 * 1024)
-        val rows = JSONArray(file.readText()); require(rows.length() <= HerdrStore.MAX_DELIVERIES)
+        val content = io.read(file, MAX_FILE_BYTES) ?: return emptyList()
+        check(content.size <= MAX_FILE_BYTES)
+        val rows = JSONArray(String(content, Charsets.UTF_8)); require(rows.length() <= HerdrStore.MAX_DELIVERIES)
         return (0 until rows.length()).map { index ->
             val row = rows.getJSONObject(index)
             val peer = row.getString("peer").also { require(it.isNotBlank() && it.length <= 128) }
@@ -46,21 +46,17 @@ internal class HerdrJournalFile(private val file: File) : HerdrJournal {
 
     override fun save(rows: List<HerdrDelivery>) {
         require(rows.size <= HerdrStore.MAX_DELIVERIES)
-        val parent = checkNotNull(file.parentFile)
-        check(!Files.isSymbolicLink(parent.toPath()) && (parent.isDirectory || parent.mkdirs()))
-        check(!Files.isSymbolicLink(file.toPath()))
         val text = JSONArray(rows.map { row -> JSONObject().put("peer", row.peer.id)
             .put("fingerprint", row.peer.fingerprint).put("id", row.id).put("agent", row.agent)
             .put("instance", row.instance).put("session", row.session).put("owner_ref", row.ownerRef)
             .put("status", row.status).put("draft",row.draft) }).toString()
-        require(text.toByteArray(Charsets.UTF_8).size <= 256 * 1024)
-        val temp = Files.createTempFile(parent.toPath(), ".herdr-pending-", ".tmp")
-        try {
-            java.io.FileOutputStream(temp.toFile()).use { stream ->
-                stream.write(text.toByteArray(Charsets.UTF_8)); stream.fd.sync()
-            }
-            Files.move(temp, file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } finally { Files.deleteIfExists(temp) }
+        val content = text.toByteArray(Charsets.UTF_8)
+        require(content.size <= MAX_FILE_BYTES)
+        io.writeAtomically(file, content)
+    }
+
+    private companion object {
+        const val MAX_FILE_BYTES = 256 * 1024
     }
 }
 

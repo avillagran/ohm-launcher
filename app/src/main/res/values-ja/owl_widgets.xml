@@ -1,0 +1,7 @@
+<resources>
+    <string name="menu_owl_widgets">OWL · Omalauncher</string>
+    <string name="owl_clock">時計</string>
+    <string name="owl_battery">バッテリー</string>
+    <string name="owl_widget_unavailable">OWLウィジェットを利用できません</string>
+    <string name="owl_no_space">空きスペースがありません。他のウィジェットを移動または削除してください。</string>
+</resources>

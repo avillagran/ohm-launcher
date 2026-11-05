@@ -105,15 +105,15 @@ class HerdrStoreTest {
     @Test fun privateJournalPersistsOnlyBoundedMetadataAndRejectsCorruption() {
         val directory=Files.createTempDirectory("ohm-herdr-fixture-").toFile()
         try {
-            val file=directory.resolve("pending.json");val journal=HerdrJournalFile(file)
+            val file=directory.resolve("pending.json");val journal=HerdrJournalFile(file, JvmHerdrJournalIo())
             val store=ready(journal);store.record(peer,transport,agent,id)
-            assertEquals(id,HerdrJournalFile(file).load().single().id)
+            assertEquals(id,HerdrJournalFile(file, JvmHerdrJournalIo()).load().single().id)
             assertFalse(file.readText().contains("text"));assertFalse(file.readText().contains("profile_home"))
             assertEquals(1,JSONArray(file.readText()).length())
             file.writeText("invalid")
-            val corrupt=ready(HerdrJournalFile(file))
+            val corrupt=ready(HerdrJournalFile(file, JvmHerdrJournalIo()))
             assertFalse(corrupt.canReply(peer,transport,agent))
-        } finally { directory.deleteRecursively() }
+        } finally { directory.deleteTreeNoFollow() }
     }
     @Test fun ambiguousReceiptsRemainPendingUntilAnAuthoritativeReceiptResolvesThem() {
         val store=ready();store.record(peer,transport,agent,id)

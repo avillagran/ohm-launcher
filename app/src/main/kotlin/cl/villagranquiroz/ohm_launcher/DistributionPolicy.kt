@@ -7,6 +7,8 @@ data class DistributionPolicy(
     val allowLanIntegration: Boolean get() = !playStore
     val allowSecureLink: Boolean get() = true
     val allowHerdr: Boolean get() = true
+    val allowLocalHerdrRuntime: Boolean get() = !playStore
+    val allowDirectHostTerminal: Boolean get() = !playStore
     val allowSecureThemes: Boolean get() = true
     val allowOmarchyPeerConnection: Boolean get() = true
     val allowClipboardSync: Boolean get() = !playStore

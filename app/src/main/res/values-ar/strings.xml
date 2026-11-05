@@ -15,6 +15,12 @@
     <string name="menu_delete">حذف</string>
     <string name="menu_desktops">أسطح المكتب</string>
     <string name="menu_personalize">تخصيص</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">إظهار Omi على سطح المكتب</string>
+    <string name="omi_badge_style">شارة الإشعارات</string>
+    <string name="omi_badge_balloon">فقاعة إشعار مع العدد</string>
+    <string name="omi_badge_dot">نقطة</string>
+    <string name="omi_badge_none">لا شيء</string>
     <string name="menu_exit_edit">إنهاء التحرير</string>
     <string name="menu_edit_widgets">تحرير الأدوات</string>
     <string name="menu_desktop">سطح المكتب</string>

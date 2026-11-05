@@ -16,6 +16,10 @@ local.properties
 # Native build intermediates
 .externalNativeBuild/
 
+# t3-protocol static archives are rebuilt by tools/build-t3-protocol.sh
+# (see app/src/main/cpp/t3-protocol.REV for the pinned lib-t3-rust rev)
+/app/src/main/cpp/prebuilt/
+
 # Signing material and local secrets
 *.jks
 *.keystore
@@ -38,3 +42,7 @@ captures/
 /playstore/release/artifacts/
 # Device and desktop diagnostics may contain local paths and network identifiers.
 /docs/evidence/
+
+# Local tool state
+/.kotlin/
+/.hermes/

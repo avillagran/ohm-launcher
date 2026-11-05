@@ -17,13 +17,19 @@ class FluxDialectTest {
             assertEquals(8, body.getInt("protocolVersion"))
             val outgoing = strings(body.getJSONArray("outgoingCapabilities"))
             val incoming = strings(body.getJSONArray("incomingCapabilities"))
-            assertTrue(FluxWire.type(FluxWire.SHARE, dialect) in outgoing)
+            assertEquals(!play, FluxWire.type(FluxWire.SHARE, dialect) in outgoing)
+            assertTrue(FluxHerdr.TYPE in incoming)
+            assertTrue(FluxHerdr.TYPE in outgoing)
+            if (play) {
+                assertEquals(setOf(FluxHerdr.TYPE), incoming.toSet())
+                assertEquals(setOf(FluxHerdr.TYPE), outgoing.toSet())
+            }
             assertEquals(!play, FluxWallpaper.TYPE in incoming)
             assertEquals(!play, FluxWire.OMARCHY_THEME in incoming)
             assertEquals(!play, FluxWire.OMARCHY_THEME_SELECT in outgoing)
             assertEquals(!play, FluxWire.SCREEN in outgoing)
             if (dialect == FluxDialect.FLUX) assertFalse((incoming + outgoing).any { it.startsWith("kdeconnect.") })
-            else assertTrue(FluxWire.SHARE in outgoing)
+            else assertEquals(!play, FluxWire.SHARE in outgoing)
         }
     }
 
@@ -43,6 +49,31 @@ class FluxDialectTest {
         val legacy = JSONObject(FluxWire.identity(id, "Desktop", playStore = false))
         legacy.getJSONObject("body").getJSONArray("incomingCapabilities").put("flux.share.request")
         assertThrows(IllegalArgumentException::class.java) { FluxWire.parseIdentity(legacy.toString(), id) }
+    }
+
+    @Test fun herdrOnlyNativeIdentityFollowsTheBuiltDistributionWithoutRequiringTextSharing() {
+        val native = FluxWire.identity(id, "Herdr fixture", playStore = true, dialect = FluxDialect.FLUX)
+        if (BuildConfig.PLAY_STORE_DISTRIBUTION) {
+            assertEquals("Herdr fixture", FluxWire.parseIdentity(native, id, FluxDialect.FLUX))
+        } else assertThrows(IllegalArgumentException::class.java) {
+            FluxWire.parseIdentity(native, id, FluxDialect.FLUX)
+        }
+    }
+
+    @Test fun playCannotNegotiateLegacyOrIncompleteHerdrCapabilities() {
+        if (!BuildConfig.PLAY_STORE_DISTRIBUTION) {
+            assertEquals("Desktop", FluxWire.parseIdentity(FluxWire.identity(id, "Desktop", playStore = false), id))
+            return
+        }
+        val legacy = FluxWire.identity(id, "Desktop", playStore = false)
+        assertThrows(IllegalArgumentException::class.java) { FluxWire.parseIdentity(legacy, id) }
+        for (key in listOf("incomingCapabilities", "outgoingCapabilities")) {
+            val native = JSONObject(FluxWire.identity(id, "Herdr fixture", playStore = true, dialect = FluxDialect.FLUX))
+            native.getJSONObject("body").put(key, JSONArray().put(FluxWire.type(FluxWire.SHARE, FluxDialect.FLUX)))
+            assertThrows(IllegalArgumentException::class.java) {
+                FluxWire.parseIdentity(native.toString(), id, FluxDialect.FLUX)
+            }
+        }
     }
 
     @Test fun plaintextTargetsAreCheckedBeforeChoosingTlsDialect() {

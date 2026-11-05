@@ -39,6 +39,10 @@ class ParticleClockView(
 
     init {
         contentDescription = context.getString(R.string.sand_clock)
+        // Grains sit still most of each second while sibling effects (TTFX) keep the
+        // window redrawing; a GPU layer composites them as one texture instead of
+        // re-rasterizing every circle on each of those frames.
+        setLayerType(LAYER_TYPE_HARDWARE, null)
     }
 
     fun setColor(color: Int) {

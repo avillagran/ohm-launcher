@@ -1,0 +1,4 @@
+<resources>
+    <string name="omi_open_in_quake">在 Quake 中開啟工作階段</string>
+    <string name="omi_quake_read_only">遠端 Herdr 工作階段 · 唯讀</string>
+</resources>

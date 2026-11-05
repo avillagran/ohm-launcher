@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Configurazione Herdr</string>
+    <string name="herdr_config_description">Crea e modifica bozze locali di visualizzazione. Restano su questo dispositivo finché non le sincronizzi esplicitamente con il PC.</string>
+    <string name="herdr_config_add">Aggiungi</string>
+    <string name="herdr_config_edit">Modifica selezionato</string>
+    <string name="herdr_config_delete">Elimina selezionato</string>
+    <string name="herdr_config_save">Salva bozza</string>
+    <string name="herdr_config_cancel">Annulla</string>
+    <string name="herdr_config_name">Nome</string>
+    <string name="herdr_config_color">Colore</string>
+    <string name="herdr_config_name_hint">Nome visualizzato</string>
+    <string name="herdr_config_color_hint">Colore, ad esempio #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Bozza locale · Non sincronizzata</string>
+    <string name="herdr_config_empty">Nessuna bozza locale.</string>
+    <string name="herdr_config_select_first">Seleziona prima una bozza.</string>
+    <string name="herdr_config_validation_error">Controlla il nome e inserisci un colore nel formato #RRGGBB. Le bozze salvate non sono state modificate.</string>
+    <string name="herdr_config_saved">Bozza salvata su questo dispositivo.</string>
+    <string name="herdr_config_deleted">Bozza locale eliminata.</string>
+</resources>

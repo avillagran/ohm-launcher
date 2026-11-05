@@ -1,0 +1,14 @@
+// Adapted from Omalauncher widgets/examples/10-clock.owl, Simon Schubert and contributors.
+// MIT; revision 73d981290037819870743f8b1be3fbc4604cc031. License: licenses/omalauncher-MIT.txt.
+// Ohm supplies the live clock and palette; Linux commands and tap actions are removed.
+widget "clock" {
+  size: 6x3
+  minSize: 3x2
+  source now = clock every 1s
+  Column {
+    gap: 4
+    Text { text: fmtTime(now, "HH:mm:ss"); fontSize: 32; color: accent; maxLines: 1 }
+    Text { text: fmtTime(now, "EEEE, d MMMM"); fontSize: 14; color: foreground; maxLines: 2 }
+    Text { text: "Omarchy · OWL"; style: muted }
+  }
+}

@@ -70,12 +70,19 @@ class FluxNotificationActionsTest {
         assertEquals(0, sends)
     }
 
-    @Test fun identityAdvertisesOutgoingOnlyAndPlayPolicyRestrictsAction() {
-        val identity = JSONObject(FluxWire.identity("92baf92fcbb34073aa190966c9de14e6", "Ohm")).getJSONObject("body")
+    @Test fun notificationDirectionAndPlayPolicyRemainExplicit() {
+        val identity = JSONObject(FluxWire.identity("92baf92fcbb34073aa190966c9de14e6", "Ohm", playStore = false)).getJSONObject("body")
         val outgoing = identity.getJSONArray("outgoingCapabilities")
         assertTrue((0 until outgoing.length()).any { outgoing.getString(it) == FluxWire.NOTIFICATION })
         val incoming = identity.getJSONArray("incomingCapabilities")
-        assertFalse((0 until incoming.length()).any { incoming.getString(it) == FluxWire.NOTIFICATION })
+        assertTrue((0 until incoming.length()).any { incoming.getString(it) == FluxWire.NOTIFICATION })
+        val play = JSONObject(FluxWire.identity("92baf92fcbb34073aa190966c9de14e6", "Ohm", playStore = true))
+            .getJSONObject("body")
+        for (key in listOf("incomingCapabilities", "outgoingCapabilities")) {
+            val capabilities = play.getJSONArray(key)
+            assertEquals(setOf(FluxHerdr.TYPE),
+                (0 until capabilities.length()).map(capabilities::getString).toSet())
+        }
         assertTrue(PeerActionPolicy.supports(PeerTransport.FLUX, PeerAction.SEND_NOTIFICATION, false))
         assertFalse(PeerActionPolicy.supports(PeerTransport.FLUX, PeerAction.SEND_NOTIFICATION, true))
         assertFalse(PeerActionPolicy.supports(PeerTransport.OMARCHY_LINK, PeerAction.SEND_NOTIFICATION, false))

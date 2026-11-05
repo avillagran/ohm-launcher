@@ -1,0 +1,7 @@
+<resources>
+    <string name="menu_owl_widgets">OWL · Omalauncher</string>
+    <string name="owl_clock">Годинник</string>
+    <string name="owl_battery">Батарея</string>
+    <string name="owl_widget_unavailable">Віджет OWL недоступний</string>
+    <string name="owl_no_space">Немає вільного місця. Спочатку перемістіть або видаліть інший віджет.</string>
+</resources>

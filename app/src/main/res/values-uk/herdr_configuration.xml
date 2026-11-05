@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Конфігурація Herdr</string>
+    <string name="herdr_config_description">Створюйте й редагуйте локальні чернетки відображення. Вони залишаються на цьому пристрої, доки ви явно не синхронізуєте їх із ПК.</string>
+    <string name="herdr_config_add">Додати</string>
+    <string name="herdr_config_edit">Змінити вибране</string>
+    <string name="herdr_config_delete">Видалити вибране</string>
+    <string name="herdr_config_save">Зберегти чернетку</string>
+    <string name="herdr_config_cancel">Скасувати</string>
+    <string name="herdr_config_name">Назва</string>
+    <string name="herdr_config_color">Колір</string>
+    <string name="herdr_config_name_hint">Назва для показу</string>
+    <string name="herdr_config_color_hint">Колір, наприклад #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Локальна чернетка · Не синхронізовано</string>
+    <string name="herdr_config_empty">Локальних чернеток поки немає.</string>
+    <string name="herdr_config_select_first">Спочатку виберіть чернетку.</string>
+    <string name="herdr_config_validation_error">Перевірте назву й введіть колір у форматі #RRGGBB. Збережені чернетки не змінено.</string>
+    <string name="herdr_config_saved">Чернетку збережено на цьому пристрої.</string>
+    <string name="herdr_config_deleted">Локальну чернетку видалено.</string>
+</resources>

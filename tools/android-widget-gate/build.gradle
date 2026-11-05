@@ -1,0 +1,32 @@
+// Isolated JVM fixture dependencies. This project never configures the Android app.
+plugins { id 'java' }
+
+repositories { google(); mavenCentral() }
+
+def cachedFixtures = providers.gradleProperty('cachedFixtureDependencies').orNull == 'true'
+if (cachedFixtures) {
+    configurations.all {
+        exclude group: 'androidx.annotation', module: 'annotation'
+        resolutionStrategy.force 'com.google.guava:guava:33.3.1-jre'
+    }
+}
+
+dependencies {
+    implementation 'org.robolectric:robolectric:4.16.1'
+    implementation 'junit:junit:4.13.2'
+    // Only lifecycle interfaces are used by this fixture, not its coroutine runtime.
+    implementation('androidx.lifecycle:lifecycle-common:2.7.0') { transitive = false }
+    if (cachedFixtures) {
+        implementation('androidx.annotation:annotation-jvm:1.9.1') { transitive = false }
+    }
+}
+
+tasks.register('widgetClasspath') {
+    doLast {
+        def output = file(providers.gradleProperty('classpathOutput').orElse('build/classpath.txt').get())
+        output.parentFile.mkdirs()
+        output.text = configurations.runtimeClasspath.asPath
+        println "Widget fixture classpath: ${output}"
+        if (cachedFixtures) println 'Fixture only: Guava 33.3.1-jre and annotation-jvm 1.9.1; app dependencies unchanged.'
+    }
+}

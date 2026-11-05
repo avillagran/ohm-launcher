@@ -77,6 +77,7 @@ class TtfxWallpaperService : WallpaperService() {
         private val drawRunnable = Runnable { drawFrame() }
         private val tickRunnable = object : Runnable {
             override fun run() {
+                if (!surfaceReady || !isVisible) return
                 requestDraw()
                 handler.postDelayed(this, TICK_MS)
             }
@@ -108,6 +109,7 @@ class TtfxWallpaperService : WallpaperService() {
             super.onSurfaceCreated(holder)
             surfaceReady = true
             loadState()
+            ttfx.setRenderActive(isVisible)
             startObserver()
             startTicker()
             requestDraw()
@@ -129,7 +131,7 @@ class TtfxWallpaperService : WallpaperService() {
         override fun onVisibilityChanged(visible: Boolean) {
             super.onVisibilityChanged(visible)
             if (visible) {
-                ttfx.setRenderActive(true)
+                ttfx.setRenderActive(surfaceReady)
                 startTicker()
                 requestDraw()
             } else {
@@ -140,6 +142,7 @@ class TtfxWallpaperService : WallpaperService() {
 
         override fun onSurfaceDestroyed(holder: android.view.SurfaceHolder) {
             surfaceReady = false
+            ttfx.setRenderActive(false)
             stopTicker()
             super.onSurfaceDestroyed(holder)
         }
@@ -230,7 +233,7 @@ class TtfxWallpaperService : WallpaperService() {
 
         private fun startTicker() {
             stopTicker()
-            handler.postDelayed(tickRunnable, TICK_MS)
+            if (surfaceReady && isVisible) handler.postDelayed(tickRunnable, TICK_MS)
         }
 
         private fun stopTicker() {

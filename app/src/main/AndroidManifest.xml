@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
@@ -36,6 +38,19 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.OhmLauncher"
         android:usesCleartextTraffic="true">
+        <activity android:name=".LinkQrConnectActivity" android:exported="false" />
+        <activity android:name=".LinkQrOmiActivity" android:exported="false"
+            android:theme="@style/Theme.OhmLauncher.OmiOverlay" />
+        <activity android:name=".LinkQrScannerActivity" android:exported="false" />
+        <activity android:name=".LinkQrCaptureActivity" android:exported="false" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.linkqr.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/link_qr_capture_paths" />
+        </provider>
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode|assetsPaths"
@@ -92,6 +107,18 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
         <service
+            android:name=".OmarchyNavigationService"
+            android:exported="true"
+            android:label="@string/omarchy_navigation_service_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/omarchy_navigation_service_config" />
+        </service>
+        <service
             android:name=".OhmNotificationListenerService"
             android:exported="false"
             android:label="@string/notification_listener_service"
@@ -116,6 +143,7 @@
     </application>
 
     <queries>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
         <package android:name="com.termux" />
         <intent>
             <action android:name="android.intent.action.MAIN" />

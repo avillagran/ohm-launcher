@@ -129,6 +129,17 @@ class AppWidgetBindingCoordinator(
 ) {
     private val pending = mutableMapOf<Int, AppWidgetProviderConfig>()
 
+    /** Restores an allocated request from the owner's saved state without allocating or binding. */
+    @Synchronized
+    fun restorePending(appWidgetId: Int, provider: String): Boolean {
+        if (appWidgetId <= 0) return false
+        val config = AppWidgetProviderConfig.parse(provider) ?: return false
+        val existing = pending[appWidgetId]
+        if (existing != null && existing != config) return false
+        pending[appWidgetId] = config
+        return true
+    }
+
     @Synchronized
     fun request(provider: String): AppWidgetBindingRequest {
         val config = AppWidgetProviderConfig.parse(provider)

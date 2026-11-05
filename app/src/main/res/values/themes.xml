@@ -22,4 +22,11 @@
         <item name="colorControlNormal">#9FB3C8</item>
         <item name="colorControlActivated">#66E0FF</item>
     </style>
+    <style name="Theme.OhmLauncher.OmiOverlay" parent="Theme.OhmLauncher">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

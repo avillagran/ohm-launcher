@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="owl_linux_install_entry">Instalar entorno Linux (Arch, ~%1$d MB)</string>
+    <string name="owl_linux_installing_entry">Entorno Linux: instalando… (ver progreso)</string>
+    <string name="owl_linux_install_title">Entorno Linux para widgets</string>
+    <string name="owl_linux_install_message">Ohm descargará Arch Linux ARM (%1$d MB, compilación %2$s) por HTTPS desde sus mirrors, lo verificará contra un SHA-256 fijado y lo desempaquetará en el almacenamiento privado del launcher. Necesita unos %3$.1f GB libres y se ejecuta bajo PRoot sólo cuando un widget lo usa. Los widgets Linux, sus comandos y los paquetes de pacman corren dentro de ese entorno, no en el resto del teléfono. No se descarga nada hasta que toques Instalar.</string>
+    <string name="owl_linux_install_confirm">Instalar</string>
+    <string name="owl_linux_hide">Ocultar</string>
+    <string name="owl_linux_cancel_install">Cancelar instalación</string>
+    <string name="owl_linux_stage_download">Descargando Arch Linux ARM… %1$.1f%%</string>
+    <string name="owl_linux_stage_verify">Verificando la descarga (SHA-256)…</string>
+    <string name="owl_linux_stage_extract">Desempaquetando… %1$.0f%%</string>
+    <string name="owl_linux_stage_configure">Configurando (llavero de pacman)…</string>
+    <string name="owl_linux_install_done">Linux está listo. Los widgets que necesitan Linux ya se pueden añadir desde la Galería.</string>
+    <string name="owl_linux_install_cancelled">Instalación cancelada; se eliminaron sus archivos.</string>
+    <string name="owl_linux_error_unsupported">Este teléfono o compilación no puede ejecutar el entorno Linux.</string>
+    <string name="owl_linux_error_space">No hay suficiente almacenamiento libre.</string>
+    <string name="owl_linux_error_network">La descarga falló. Inténtalo más tarde: continúa donde se detuvo.</string>
+    <string name="owl_linux_error_integrity">La descarga no coincide con la compilación fijada de Arch Linux ARM y se descartó. Puede que los mirrors publicaran una nueva; Ohm necesita actualizarse para usarla.</string>
+    <string name="owl_linux_error_archive">El archivo no se pudo desempaquetar de forma segura.</string>
+    <string name="owl_linux_error_kernel">El kernel de este teléfono no puede ejecutar comandos bajo PRoot.</string>
+    <string name="owl_linux_error_setup">Falló la configuración de Linux.</string>
+    <string name="owl_linux_terminal_title">Linux · %1$s</string>
+</resources>

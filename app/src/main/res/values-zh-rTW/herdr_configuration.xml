@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Herdr 設定</string>
+    <string name="herdr_config_description">建立及編輯本機顯示草稿。明確同步至電腦之前，草稿只會保存在此裝置。</string>
+    <string name="herdr_config_add">新增</string>
+    <string name="herdr_config_edit">編輯所選項目</string>
+    <string name="herdr_config_delete">刪除所選項目</string>
+    <string name="herdr_config_save">儲存草稿</string>
+    <string name="herdr_config_cancel">取消</string>
+    <string name="herdr_config_name">名稱</string>
+    <string name="herdr_config_color">顏色</string>
+    <string name="herdr_config_name_hint">顯示名稱</string>
+    <string name="herdr_config_color_hint">顏色，例如 #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">本機草稿 · 尚未同步</string>
+    <string name="herdr_config_empty">目前沒有本機草稿。</string>
+    <string name="herdr_config_select_first">請先選擇一份草稿。</string>
+    <string name="herdr_config_validation_error">請檢查名稱並輸入 #RRGGBB 格式的顏色。已儲存的草稿並未變更。</string>
+    <string name="herdr_config_saved">草稿已儲存於此裝置。</string>
+    <string name="herdr_config_deleted">本機草稿已刪除。</string>
+</resources>

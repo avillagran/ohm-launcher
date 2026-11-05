@@ -1,0 +1,223 @@
+{
+  "reference_repository": "https://github.com/SimonSchubert/omalauncher",
+  "reference_revision": "73d981290037819870743f8b1be3fbc4604cc031",
+  "package_inputs_manifest": "tools/prepare_arch_runtime.py",
+  "verified_upstream_sources": [
+    {
+      "package": "proot",
+      "source_url": "https://github.com/termux/proot/archive/v5.1.107.96.zip",
+      "retrieved_from": "https://github.com/termux/proot/archive/v5.1.107.96.zip",
+      "source_sha256": "75f654fe60dea92dabff2bf083ae8bfe4f91baa6a1a374786a6bf391015eebaa",
+      "bytes": 489963,
+      "licenses": [
+        {
+          "member": "proot-5.1.107.96/COPYING",
+          "sha256": "0ffa6454acbe7e410ac6f0007df83b9b3161fe55484c1f4b87487c0f2d228a6d"
+        }
+      ],
+      "retrieval_failures": [],
+      "archive_filename": "proot.zip"
+    },
+    {
+      "package": "libtalloc",
+      "source_url": "https://www.samba.org/ftp/talloc/talloc-2.5.0.tar.gz",
+      "retrieved_from": "https://www.samba.org/ftp/talloc/talloc-2.5.0.tar.gz",
+      "source_sha256": "912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007",
+      "bytes": 690172,
+      "licenses": [
+        {
+          "member": "talloc-2.5.0/LICENSE",
+          "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+        }
+      ],
+      "retrieval_failures": [],
+      "archive_filename": "libtalloc.tar.gz"
+    },
+    {
+      "package": "libandroid-shmem",
+      "source_url": "https://github.com/termux/libandroid-shmem/archive/refs/tags/v0.7.tar.gz",
+      "retrieved_from": "https://github.com/termux/libandroid-shmem/archive/refs/tags/v0.7.tar.gz",
+      "source_sha256": "1e5ff8459bc0a8c229dd8a94b27d119987e09ef3414331c2b5ebfff20b98e867",
+      "bytes": 8891,
+      "licenses": [
+        {
+          "member": "libandroid-shmem-0.7/LICENSE",
+          "sha256": "0dd43abe17196b0224cb0b159819af798cd508a82a21e5870126fff4e899a7eb"
+        }
+      ],
+      "retrieval_failures": [],
+      "archive_filename": "libandroid-shmem.tar.gz"
+    }
+  ],
+  "files": [
+    {
+      "path": "third_party/arch-runtime/recipes/proot/build.sh",
+      "sha256": "b05269630e16250f84f051f5ae53cd49b91a6b7c319782e0aad2e849716c80b3",
+      "source": "https://raw.githubusercontent.com/termux/termux-packages/de39661946f7e8175b5dd0755121fa28cb0aebd1/packages/proot/build.sh",
+      "recipe_commit": "de39661946f7e8175b5dd0755121fa28cb0aebd1"
+    },
+    {
+      "path": "third_party/arch-runtime/recipes/proot/termux-chroot",
+      "sha256": "71f5d77e680a029d0c053699b407bd4a45068153f1ec545eb1cd00b26dd36008",
+      "source": "https://raw.githubusercontent.com/termux/termux-packages/de39661946f7e8175b5dd0755121fa28cb0aebd1/packages/proot/termux-chroot",
+      "recipe_commit": "de39661946f7e8175b5dd0755121fa28cb0aebd1"
+    },
+    {
+      "path": "third_party/arch-runtime/recipes/libtalloc/build.sh",
+      "sha256": "b722c5adb89e4d4ad4595dbba40be562d9894103a190777392c363b57b1a7201",
+      "source": "https://raw.githubusercontent.com/termux/termux-packages/bddd9721910e56bc36412a764b4b4f7bbdbb1eb1/packages/libtalloc/build.sh",
+      "recipe_commit": "bddd9721910e56bc36412a764b4b4f7bbdbb1eb1"
+    },
+    {
+      "path": "third_party/arch-runtime/recipes/libandroid-shmem/build.sh",
+      "sha256": "db55b10b90c54dd4d39b76b5b074835c09c7c7534a84a12bc29c6a63717ff2fd",
+      "source": "https://raw.githubusercontent.com/termux/termux-packages/b25e257208da6d2e8b558b8a2b51762158a2e806/packages/libandroid-shmem/build.sh",
+      "recipe_commit": "b25e257208da6d2e8b558b8a2b51762158a2e806"
+    },
+    {
+      "path": "third_party/arch-runtime/licenses/proot.txt",
+      "sha256": "0ffa6454acbe7e410ac6f0007df83b9b3161fe55484c1f4b87487c0f2d228a6d",
+      "source_archive": "https://github.com/termux/proot/archive/v5.1.107.96.zip"
+    },
+    {
+      "path": "third_party/arch-runtime/licenses/libtalloc.txt",
+      "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+      "source_archive": "https://www.samba.org/ftp/talloc/talloc-2.5.0.tar.gz"
+    },
+    {
+      "path": "third_party/arch-runtime/licenses/libandroid-shmem.txt",
+      "sha256": "0dd43abe17196b0224cb0b159819af798cd508a82a21e5870126fff4e899a7eb",
+      "source_archive": "https://github.com/termux/libandroid-shmem/archive/refs/tags/v0.7.tar.gz"
+    },
+    {
+      "path": "third_party/arch-runtime/licenses/GPL-3.0.txt",
+      "sha256": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0",
+      "source": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/GPL-3.0-only.txt"
+    },
+    {
+      "path": "third_party/arch-runtime/licenses/libtalloc-library-notice.txt",
+      "sha256": "665fce5b1cb7c4b60abcffd7b48bb2d50ffc37ddc56538fcdd6323c971b636c6",
+      "source_member": "talloc-2.5.0/talloc.c",
+      "source_archive_sha256": "912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007"
+    }
+  ],
+  "license_note": {
+    "proot": "GPL-2.0 recipe; retained upstream COPYING",
+    "libtalloc": "Termux recipe declares GPL-3.0; source LICENSE is LGPLv3 and talloc.c explicitly LGPLv3-or-later. Preserve both declarations; no blanket relicensing inference.",
+    "libandroid-shmem": "BSD-3-Clause; retained copyright/license"
+  },
+  "binary_rebuild_reproduced": true,
+  "redistribution_review_complete": false,
+  "apk_contains_arch_runtime": true,
+  "packaged_binaries": {
+    "built_by": "tools/build_arch_runtime.py (sources fetched and sha256-verified from verified_upstream_sources)",
+    "toolchain": {
+      "ndk": "28.2.13676358",
+      "api": 24,
+      "clang": "Android (13624864, +pgo, +bolt, +lto, +mlgo, based on r530567e) clang version 19.0.1 (https://android.googlesource.com/toolchain/llvm-project 97a699bf4812a18fb657c2779f5296a4ab2694d2)"
+    },
+    "flags": {
+      "cflags": "-fstack-protector-strong -Oz",
+      "ldflags": "-Wl,-z,relro,-z,now -Wl,-z,max-page-size=16384",
+      "proot_cppflags": "-DARG_MAX=131072 -DVERSION=\"5.1.107.96\"",
+      "proot_make": "PROOT_WITH_LIBANDROID_SHMEM=true PROOT_UNBUNDLE_LOADER=/unused",
+      "libandroid_shmem": "-include fcntl.h -D_PATH_TMP=\"/data/data/cl.villagranquiroz.ohm_launcher/files/linux/tmp/\" (stock NDK headers lack Termux's _PATH_TMP)",
+      "talloc": "waf --cross-compile with the cross answers of recipes/libtalloc/build.sh; SONAME libtalloc.so.2 renamed to libtalloc.so (same length)"
+    },
+    "patches": [
+      {
+        "path": "third_party/omalauncher/upstream/patches/proot/0001-getresuid-32-bit-ids.patch",
+        "sha256": "1cc965895476af8c82fab7399c94b1fe6763c0be440f1be2c855da5984935353",
+        "revision": "54f7228003c5c7c1ae9330f68727b0d6262801f0"
+      }
+    ],
+    "loader_pokedata_offset": 1016,
+    "reproduced": "two builds in different scratch directories produced identical hashes",
+    "libraries": [
+      {
+        "path": "app/src/main/jniLibs/arm64-v8a/libproot.so",
+        "sha256": "55b5d23a707d937cdd538dd28cd1d4ae90708f206702e0ab74b4714b3eecfb91",
+        "bytes": 247656,
+        "needed": [
+          "libtalloc.so",
+          "libandroid-shmem.so",
+          "libc.so"
+        ],
+        "soname": null,
+        "load_alignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ]
+      },
+      {
+        "path": "app/src/main/jniLibs/arm64-v8a/libproot-loader.so",
+        "sha256": "614591192bb34c98cc6cef528fb74ecfc1c97d0fabf4e352df1f16873c71d447",
+        "bytes": 18296,
+        "needed": [],
+        "soname": null,
+        "load_alignments": [
+          16384,
+          16384
+        ]
+      },
+      {
+        "path": "app/src/main/jniLibs/arm64-v8a/libtalloc.so",
+        "sha256": "5829a5e488505a7505a71bd88ddc7f6e7996feddc61f54a985681ba05b87d5aa",
+        "bytes": 33240,
+        "needed": [
+          "libdl.so",
+          "libc.so"
+        ],
+        "soname": "libtalloc.so",
+        "load_alignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ]
+      },
+      {
+        "path": "app/src/main/jniLibs/arm64-v8a/libandroid-shmem.so",
+        "sha256": "01cae9af0b76fc2da218c91539849484e9d28673cda8289b507216f3d0196e0b",
+        "bytes": 14496,
+        "needed": [
+          "liblog.so",
+          "libandroid.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "soname": "libandroid-shmem.so",
+        "load_alignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ]
+      }
+    ]
+  },
+  "apk_license_notices": [
+    "app/src/main/assets/licenses/arch-runtime-NOTICE.txt",
+    "app/src/main/assets/licenses/proot-COPYING.txt",
+    "app/src/main/assets/licenses/talloc-LGPL-3.0.txt",
+    "app/src/main/assets/licenses/talloc-library-notice.txt",
+    "app/src/main/assets/licenses/GPL-3.0.txt",
+    "app/src/main/assets/licenses/libandroid-shmem-BSD-3-Clause.txt"
+  ],
+  "rootfs": {
+    "installed_by": "LinuxGuestInstaller.kt, only after explicit confirmation in the OWL picker",
+    "urls": [
+      "https://fl.us.mirror.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz",
+      "https://ca.us.mirror.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz"
+    ],
+    "build": "2026-08-05",
+    "last_modified": "Wed, 05 Aug 2026 12:41:36 GMT",
+    "bytes": 829367415,
+    "sha256": "42a4eeaa038994ffd31fa173256ef2f0ef511358eeb41b9ea1f8626391b9b319",
+    "md5_matches_published": "23eec86365b24f7913c403e8f4e8719b",
+    "signature": "ArchLinuxARM-aarch64-latest.tar.gz.sig verified: Good signature, Arch Linux ARM Build System, 68B3537F39A313B3E574D06777193F152BDBE6A6",
+    "note": "rolling 'latest' URL pinned by size and sha256; a newer upstream build fails verification until the pin is updated"
+  }
+}

@@ -1,5 +1,6 @@
 package cl.villagranquiroz.ohm_launcher
 
+import android.content.Intent
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
@@ -21,12 +22,12 @@ class OhmNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
-        instance = null
+        releaseInstance()
         super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
-        if (instance === this) instance = null
+        releaseInstance()
         super.onDestroy()
     }
 
@@ -40,11 +41,22 @@ class OhmNotificationListenerService : NotificationListenerService() {
 
     private fun publish() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
+        O3JobNotifications.replace(active.toList())
+        sendBroadcast(Intent(O3JobNotifications.ACTION_CHANGED).setPackage(packageName))
+        // Play's listener is exclusively the local o3 job feature, not broad app badges or mirroring.
+        if (BuildConfig.PLAY_STORE_DISTRIBUTION) return
         val counts = HashMap<String, Int>()
         for (sbn in active) {
             if (sbn.packageName == packageName) continue
             counts[sbn.packageName] = (counts[sbn.packageName] ?: 0) + 1
         }
         NotificationBadgeStore.updateAll(counts)
+    }
+
+    private fun releaseInstance() {
+        if (instance !== this) return
+        instance = null
+        O3JobNotifications.replace(emptyList())
+        sendBroadcast(Intent(O3JobNotifications.ACTION_CHANGED).setPackage(packageName))
     }
 }

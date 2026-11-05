@@ -1,0 +1,28 @@
+<resources>
+    <string name="quake_phone_shell">Shell du téléphone</string>
+    <string name="quake_hosts_title">Herdr / Hôtes</string>
+    <string name="quake_hosts_description">Les catalogues Link, les runtimes du téléphone et les connexions SSH directes sont distincts. Un aperçu de terminal n’autorise pas la saisie à un agent.</string>
+    <string name="quake_link_connect">Se connecter à Omarchy Link</string>
+    <string name="quake_local_herdr">Ouvrir Herdr sur ce téléphone</string>
+    <string name="quake_direct_description">Édition complète : connexion directe par SSH si Link est indisponible. Vérifiez la clé de l’hôte dans le terminal. Les identifiants restent dans le client SSH et ne sont pas enregistrés dans cette liste d’hôtes.</string>
+    <string name="quake_play_boundary">Play conserve l’accès Link authentifié en lecture. Herdr local et les outils SSH directs ne sont pas inclus. Le contrôle interactif Link n’est pas encore activé.</string>
+    <string name="quake_host_name">Nom de l’hôte</string>
+    <string name="quake_host_address">Adresse de l’hôte ou nom DNS</string>
+    <string name="quake_host_user">Utilisateur SSH</string>
+    <string name="quake_host_port">Port SSH</string>
+    <string name="quake_host_herdr">Ouvrir Herdr sur l’hôte au lieu de son shell</string>
+    <string name="quake_save_host">Enregistrer l’hôte (sans connexion)</string>
+    <string name="quake_host_delete">Retirer l’hôte</string>
+    <string name="quake_host_invalid">Vérifiez l’hôte, l’utilisateur et le port. Les hôtes enregistrés n’ont pas été modifiés.</string>
+    <string name="quake_host_store_failed">Impossible de lire ou d’enregistrer les hôtes. Les données existantes ont été préservées.</string>
+    <string name="quake_terminal_failed">Le terminal n’a pas pu démarrer. Son runtime intégré peut être indisponible sur cet appareil. Aucun shell de remplacement n’a été ouvert.</string>
+    <string name="quake_terminal_busy">Déconnectez le terminal Herdr/SSH actuel avant de choisir une autre cible.</string>
+    <string name="quake_terminal_disconnect">Déconnecter / Retour aux hôtes</string>
+    <string name="quake_terminal_confirm">Ouvrir un terminal interactif indépendant pour cette cible ? Il ne se rattache pas à un agent Omi sélectionné. Herdr ouvre l’espace de travail par défaut et peut lancer son propre serveur. Les sessions existantes ne sont pas reprises.</string>
+    <string name="quake_terminal_open">Ouvrir le terminal</string>
+    <string name="quake_disconnect_confirm">Fermer ce client de terminal ? Le shell du téléphone reste distinct. Aucun ordre d’arrêt du serveur Herdr ou de fermeture d’agent ne sera envoyé.</string>
+    <string name="quake_host_endpoint">%1$s@%2$s:%3$d · %4$s</string>
+    <string name="quake_host_shell_mode">Shell SSH</string>
+    <string name="quake_host_herdr_mode">Herdr via SSH</string>
+    <string name="quake_edit_drafts">Modifier les brouillons Herdr locaux</string>
+</resources>

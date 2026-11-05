@@ -1,0 +1,4 @@
+<resources>
+    <string name="omi_open_in_quake">Quake でセッションを開く</string>
+    <string name="omi_quake_read_only">リモート Herdr セッション · 読み取り専用</string>
+</resources>

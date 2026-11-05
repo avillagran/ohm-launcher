@@ -15,6 +15,12 @@
     <string name="menu_delete">Delete</string>
     <string name="menu_desktops">Desktops</string>
     <string name="menu_personalize">Personalize</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">Show Omi on desktop</string>
+    <string name="omi_badge_style">Notification badge</string>
+    <string name="omi_badge_balloon">Balloon with count</string>
+    <string name="omi_badge_dot">Dot</string>
+    <string name="omi_badge_none">None</string>
     <string name="menu_exit_edit">Exit editing</string>
     <string name="menu_edit_widgets">Edit widgets</string>
     <string name="menu_desktop">Desktop</string>

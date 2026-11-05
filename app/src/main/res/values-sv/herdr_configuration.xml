@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Herdr-konfiguration</string>
+    <string name="herdr_config_description">Skapa och redigera lokala visningsutkast. De finns kvar på den här enheten tills du uttryckligen synkroniserar dem med din dator.</string>
+    <string name="herdr_config_add">Lägg till</string>
+    <string name="herdr_config_edit">Redigera markerad</string>
+    <string name="herdr_config_delete">Ta bort markerad</string>
+    <string name="herdr_config_save">Spara utkast</string>
+    <string name="herdr_config_cancel">Avbryt</string>
+    <string name="herdr_config_name">Namn</string>
+    <string name="herdr_config_color">Färg</string>
+    <string name="herdr_config_name_hint">Visningsnamn</string>
+    <string name="herdr_config_color_hint">Färg, till exempel #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Lokalt utkast · Inte synkroniserat</string>
+    <string name="herdr_config_empty">Inga lokala utkast ännu.</string>
+    <string name="herdr_config_select_first">Välj ett utkast först.</string>
+    <string name="herdr_config_validation_error">Kontrollera namnet och ange en färg i formatet #RRGGBB. Dina sparade utkast ändrades inte.</string>
+    <string name="herdr_config_saved">Utkast sparat på den här enheten.</string>
+    <string name="herdr_config_deleted">Lokalt utkast borttaget.</string>
+</resources>

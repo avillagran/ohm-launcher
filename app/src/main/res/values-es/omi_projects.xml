@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · proyectos y agentes</string>
+    <string name="omi_configure_herdr">Configurar Herdr</string>
+    <string name="omi_configure_herdr_summary">Conectar Herdr y gestionar el acceso al PC</string>
+    <string name="omi_no_hosts">No hay equipos Herdr disponibles</string>
+    <string name="omi_no_projects">No se observaron proyectos actuales</string>
+    <string name="omi_no_agents">No se observaron agentes actuales</string>
+    <string name="omi_host_connected">Conectado</string>
+    <string name="omi_host_offline">Sin conexión</string>
+    <string name="omi_project_current">Actual</string>
+    <string name="omi_project_stale">Observación desactualizada</string>
+    <string name="omi_project_offline">Sin conexión</string>
+    <string name="omi_activity_line">Actividad · %1$s</string>
+    <string name="omi_last_message_line">Último mensaje · %1$s</string>
+    <string name="omi_metadata_unavailable">No disponible</string>
+    <string name="omi_agent_accessibility">%1$s, %2$s</string>
+    <string name="omi_agent_working">Trabajando</string>
+    <string name="omi_agent_blocked">Requiere atención</string>
+    <string name="omi_agent_done">Terminado</string>
+    <string name="omi_agent_idle">Inactivo</string>
+    <string name="omi_agent_unknown">Estado desconocido</string>
+    <string name="omi_pending_deliveries">Respuestas pendientes</string>
+    <string name="omi_pending_accessibility">Respuesta pendiente %1$s, %2$s</string>
+    <string name="omi_pending_delivery_line">Respuesta %1$s · %2$s</string>
+    <string name="omi_delivery_draft">Borrador</string>
+    <string name="omi_delivery_queued">En cola · sin confirmar</string>
+    <string name="omi_delivery_claimed">Reclamada · sin finalizar</string>
+    <string name="omi_delivery_ambiguous">Incierta · revisar recibo</string>
+    <string name="omi_delivery_unconfirmed">Sin confirmar · revisar recibo</string>
+</resources>

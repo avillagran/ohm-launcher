@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Настройки Herdr</string>
+    <string name="herdr_config_description">Создавайте и редактируйте локальные черновики отображения. Они останутся на устройстве, пока вы явно не синхронизируете их с ПК.</string>
+    <string name="herdr_config_add">Добавить</string>
+    <string name="herdr_config_edit">Изменить выбранное</string>
+    <string name="herdr_config_delete">Удалить выбранное</string>
+    <string name="herdr_config_save">Сохранить черновик</string>
+    <string name="herdr_config_cancel">Отмена</string>
+    <string name="herdr_config_name">Имя</string>
+    <string name="herdr_config_color">Цвет</string>
+    <string name="herdr_config_name_hint">Отображаемое имя</string>
+    <string name="herdr_config_color_hint">Цвет, например #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Локальный черновик · Не синхронизирован</string>
+    <string name="herdr_config_empty">Локальных черновиков пока нет.</string>
+    <string name="herdr_config_select_first">Сначала выберите черновик.</string>
+    <string name="herdr_config_validation_error">Проверьте имя и укажите цвет в формате #RRGGBB. Сохранённые черновики не изменены.</string>
+    <string name="herdr_config_saved">Черновик сохранён на этом устройстве.</string>
+    <string name="herdr_config_deleted">Локальный черновик удалён.</string>
+</resources>

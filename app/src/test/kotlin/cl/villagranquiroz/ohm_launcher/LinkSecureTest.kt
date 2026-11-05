@@ -36,7 +36,7 @@ class LinkSecureTest {
             encrypted[encrypted.lastIndex]=(encrypted.last().toInt() xor 1).toByte()
             wrapper.put("ciphertext",Base64.getEncoder().encodeToString(encrypted))
             assertThrows(Exception::class.java) { LinkSecure.open(wrapper,material.certificate,material.privateKey) }
-        } finally { root.deleteRecursively() }
+        } finally { root.deleteTreeNoFollow() }
     }
     @Test fun proofSignsExactIntentAndPaletteNeverAcceptsCodeOrExtraFields() {
         val material=FluxIdentity.createMaterial("b".repeat(32))

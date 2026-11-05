@@ -45,6 +45,7 @@ class OhmGestureAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         Log.d(TAG, "onServiceConnected")
         instance = this
+        announceNavigationState()
         applyOverlaysForNavMode()
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
@@ -124,10 +125,27 @@ class OhmGestureAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         Log.d(TAG, "onUnbind")
-        instance = null
+        releaseInstance()
         removeOverlays()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        releaseInstance()
+        removeOverlays()
+        try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
+        super.onDestroy()
+    }
+
+    private fun releaseInstance() {
+        if (instance !== this) return
+        instance = null
+        announceNavigationState()
+    }
+
+    private fun announceNavigationState() {
+        sendBroadcast(Intent(OmarchyNavigationService.ACTION_STATE_CHANGED).setPackage(packageName))
     }
 
     // ============================================================

@@ -15,6 +15,12 @@
     <string name="menu_delete">刪除</string>
     <string name="menu_desktops">桌面</string>
     <string name="menu_personalize">個人化</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">在桌面上顯示 Omi</string>
+    <string name="omi_badge_style">通知徽章</string>
+    <string name="omi_badge_balloon">帶計數的氣泡</string>
+    <string name="omi_badge_dot">圓點</string>
+    <string name="omi_badge_none">無</string>
     <string name="menu_exit_edit">結束編輯</string>
     <string name="menu_edit_widgets">編輯小工具</string>
     <string name="menu_desktop">桌面</string>

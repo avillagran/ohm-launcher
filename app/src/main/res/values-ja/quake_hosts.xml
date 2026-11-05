@@ -1,0 +1,28 @@
+<resources>
+    <string name="quake_phone_shell">電話のシェル</string>
+    <string name="quake_hosts_title">Herdr / ホスト</string>
+    <string name="quake_hosts_description">Link カタログ、電話の実行環境、直接 SSH 接続は別々です。端末プレビューはエージェントへの入力を許可するものではありません。</string>
+    <string name="quake_link_connect">Omarchy Link に接続</string>
+    <string name="quake_local_herdr">この電話で Herdr を開く</string>
+    <string name="quake_direct_description">完全版: Link が利用できない場合は SSH で直接接続できます。端末でホストキーを検証してください。認証情報は SSH クライアント内に留まり、このホスト一覧には保存されません。</string>
+    <string name="quake_play_boundary">Play 版は認証済み Link の読み取りアクセスを維持します。ローカル Herdr と直接 SSH ツールは含まれません。Link の対話型操作はまだ有効ではありません。</string>
+    <string name="quake_host_name">ホストのラベル</string>
+    <string name="quake_host_address">ホストのアドレスまたは DNS 名</string>
+    <string name="quake_host_user">SSH ユーザー</string>
+    <string name="quake_host_port">SSH ポート</string>
+    <string name="quake_host_herdr">ホストのシェルではなく Herdr を開く</string>
+    <string name="quake_save_host">ホストを保存（接続しません）</string>
+    <string name="quake_host_delete">ホストを削除</string>
+    <string name="quake_host_invalid">ホスト、ユーザー、ポートを確認してください。保存済みホストは変更されていません。</string>
+    <string name="quake_host_store_failed">保存済みホストを読み取るか保存することができませんでした。既存のデータは保持しました。</string>
+    <string name="quake_terminal_failed">端末を起動できませんでした。同梱の実行環境がこの端末では利用できない可能性があります。代わりのシェルは開いていません。</string>
+    <string name="quake_terminal_busy">別の接続先を選ぶ前に現在の Herdr/SSH 端末を切断してください。</string>
+    <string name="quake_terminal_disconnect">切断 / ホストに戻る</string>
+    <string name="quake_terminal_confirm">この接続先専用の独立した対話型端末を開きますか？選択した Omi エージェントに接続するものではありません。Herdr は既定のワークスペースを開き、独自のサーバーを起動する場合があります。既存のセッションを引き継ぎません。</string>
+    <string name="quake_terminal_open">端末を開く</string>
+    <string name="quake_disconnect_confirm">この端末クライアントを閉じますか？電話のシェルは別のままです。Herdr サーバーの停止やエージェントの終了コマンドは送信しません。</string>
+    <string name="quake_host_endpoint">%1$s@%2$s:%3$d · %4$s</string>
+    <string name="quake_host_shell_mode">SSH シェル</string>
+    <string name="quake_host_herdr_mode">SSH 経由の Herdr</string>
+    <string name="quake_edit_drafts">ローカル Herdr 下書きを編集</string>
+</resources>

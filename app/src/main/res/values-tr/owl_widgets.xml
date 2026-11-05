@@ -1,0 +1,7 @@
+<resources>
+    <string name="menu_owl_widgets">OWL · Omalauncher</string>
+    <string name="owl_clock">Saat</string>
+    <string name="owl_battery">Pil</string>
+    <string name="owl_widget_unavailable">OWL widget kullanılamıyor</string>
+    <string name="owl_no_space">Boş alan yok. Önce başka bir widget taşıyın veya kaldırın.</string>
+</resources>

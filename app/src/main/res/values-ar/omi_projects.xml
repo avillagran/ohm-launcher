@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · المشاريع والوكلاء</string>
+    <string name="omi_configure_herdr">إعداد Herdr</string>
+    <string name="omi_configure_herdr_summary">توصيل Herdr وإدارة الوصول إلى الكمبيوتر</string>
+    <string name="omi_no_hosts">لا تتوفر مضيفات Herdr</string>
+    <string name="omi_no_projects">لم تُرصد مشاريع حالية</string>
+    <string name="omi_no_agents">لم يُرصد وكلاء حاليون</string>
+    <string name="omi_host_connected">متصل</string>
+    <string name="omi_host_offline">غير متصل</string>
+    <string name="omi_project_current">حالي</string>
+    <string name="omi_project_stale">رصد قديم</string>
+    <string name="omi_project_offline">غير متصل</string>
+    <string name="omi_activity_line">النشاط · %1$s</string>
+    <string name="omi_last_message_line">آخر رسالة · %1$s</string>
+    <string name="omi_metadata_unavailable">غير متاح</string>
+    <string name="omi_agent_accessibility">%1$s، %2$s</string>
+    <string name="omi_agent_working">يعمل</string>
+    <string name="omi_agent_blocked">يتطلب الانتباه</string>
+    <string name="omi_agent_done">مكتمل</string>
+    <string name="omi_agent_idle">خامل</string>
+    <string name="omi_agent_unknown">حالة غير معروفة</string>
+    <string name="omi_pending_deliveries">الردود المعلّقة</string>
+    <string name="omi_pending_accessibility">رد معلّق %1$s، %2$s</string>
+    <string name="omi_pending_delivery_line">رد %1$s · %2$s</string>
+    <string name="omi_delivery_draft">مسودة</string>
+    <string name="omi_delivery_queued">في قائمة الانتظار · غير مؤكّد</string>
+    <string name="omi_delivery_claimed">تمت المطالبة به · لم تتم التسوية</string>
+    <string name="omi_delivery_ambiguous">غير مؤكد · افحص إيصال الاستلام</string>
+    <string name="omi_delivery_unconfirmed">لم يُؤكّد · افحص إيصال الاستلام</string>
+</resources>

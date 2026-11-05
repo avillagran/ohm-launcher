@@ -10,11 +10,12 @@
 </head>
 <body><main>
   <h1>OhmLauncher Privacy Policy</h1>
-  <p class="muted">Effective September 20, 2026 · Villagrán &amp; Quiroz · Package: cl.villagranquiroz.ohm_launcher</p>
+  <p class="muted">Working update November 4, 2026 · Villagrán &amp; Quiroz · Package: cl.villagranquiroz.ohm_launcher</p>
   <div class="box"><strong>No ads, analytics, accounts, tracking, or developer cloud.</strong> This policy describes the Google Play edition of OhmLauncher.</div>
 
   <h2>Information stored on the phone</h2>
   <p>OhmLauncher stores launcher preferences, favorites, widgets, local plugins, themes, backgrounds, terminal settings, and optional computer-pairing details in app-specific storage on your device. It reads installed-app information such as app name, icon, package identifier, and launch activity only to display, search, and open apps. Villagrán &amp; Quiroz does not receive this information.</p>
+  <p>If you import an OWL widget, Ohm reads the document you select through Android's document picker and saves a private copy of compatible text in its local catalog (up to 64 KiB per source and 64 imported sources). It does not retain a document-access grant or upload the source. Removing a tile leaves its source available to reuse; clearing app storage or uninstalling removes the catalog.</p>
 
   <h2>Microphone</h2>
   <p>Optional microphone access powers audio-reactive Visualizer and TTFX effects. Audio samples are analyzed on the phone in real time and are not recorded, saved, collected, shared, or transmitted. You may deny or revoke this permission; the launcher remains usable.</p>
@@ -23,14 +24,22 @@
   <p>You may choose to pair OhmLauncher with an Omarchy computer by scanning or opening a QR link. The link supplies the computer's local address and a pairing token. The phone then makes direct authenticated HTTP requests to that computer on the local network. It sends basic connection details (the phone's local address, an app port value, and device model) and your theme or background choices, and receives theme settings and background images. This traffic does not pass through a Villagrán &amp; Quiroz server.</p>
   <p>This local HTTP connection is authenticated with the pairing token but is not encrypted and is not HTTPS. Pair only with a computer you control on a trusted local network. You can disconnect the computer in OhmLauncher and can remove the saved pairing details by clearing app storage or uninstalling the app.</p>
 
+  <h2>Independent Omarchy Link</h2>
+  <p>Omarchy Link connects directly to a computer you approved, using its own mutually authenticated TLS connection, pinned certificate and per-device permissions. It does not require Flux. It exchanges connection status, the information covered by the permissions you approved, and supported theme data with that computer, not with a developer server. OmaBridge connectivity is under development and is not enabled by installing this update.</p>
+  <p>Separately enabled legacy compatibility routes may use Flux and CMS-encrypted documents. If you explicitly use a legacy reply feature, its text goes to your paired computer and may be delivered by that computer to an AI provider you configured. The default Omi popup does not compose replies or embed conversations or terminals. Legacy delivery metadata and drafts remain in private app storage until resolved or deleted; clearing app storage or uninstalling deletes that storage. These compatibility features are independent of Omarchy Link's own connection.</p>
+
+  <h2>Omi and o3 work notifications</h2>
+  <p>When you explicitly enable notification access in Android Settings, Ohm filters notifications to the o3 app (dev.avillagran.ot3android) and its declared work groups. It displays current notices grouped as attention, finished and work status. Tapping a notice opens o3. Android grants notification access broadly; Ohm's Play feature processes only o3 work notices. Other apps' notification text is not used for this feature.</p>
+  <p>Job titles and text are held in memory, bounded to 50 current notices, and are removed on notification removal, expiry or listener disconnection. They are not written to a notification history, sent to Omarchy Link, sent to Flux, or uploaded to a server. Revoking notification access stops this feature without disabling the launcher. You can use the launcher and open o3 without granting access.</p>
+
   <h2>Wallpaper and accessibility</h2>
   <p>OhmLauncher may apply your selected or synced background as the Android home-screen wallpaper. Its optional accessibility service performs only the Android Recents action after you directly press the launcher's Recents button. The service cannot read window content, perform gestures, type, tap, swipe, collect data, or accept network commands.</p>
 
   <h2>Features excluded from the Google Play edition</h2>
-  <p>The Google Play edition does not provide screen sharing, file transfer, clipboard synchronization, notification access, remote input, full accessibility control, broad storage access, or an inbound local-network server.</p>
+  <p>The Google Play edition does not provide screen sharing, file transfer, clipboard synchronization, broad notification mirroring, remote input, full accessibility control, broad storage access, or an inbound local-network server.</p>
 
   <h2>Sharing, retention, and deletion</h2>
-  <p>Villagrán &amp; Quiroz does not collect, sell, or share personal data from OhmLauncher. Local app data remains on your phone until you clear the app's storage or uninstall it. A paired computer may retain theme or background choices according to the settings you control on that computer. Android permissions can be revoked in system settings.</p>
+  <p>Villagrán &amp; Quiroz does not collect, sell, or share personal data from OhmLauncher. Local app data remains on your phone until you clear the app's storage or uninstall it. A paired computer may retain theme/background choices, delivery receipts, and its local Herdr database according to the settings you control on that computer, and an AI provider you configured there may process your replies under that provider's own policy. Android permissions can be revoked in system settings.</p>
 
   <h2>Children</h2>
   <p>OhmLauncher is a general-audience utility and is not designed for or directed to children under 13.</p>
@@ -40,12 +49,13 @@
 
   <hr>
   <h1 lang="es">Política de Privacidad de OhmLauncher</h1>
-  <p class="muted" lang="es">Vigente desde el 20 de septiembre de 2026 · Villagrán &amp; Quiroz · Paquete: cl.villagranquiroz.ohm_launcher</p>
+  <p class="muted" lang="es">Actualización de trabajo del 4 de noviembre de 2026 · Villagrán &amp; Quiroz · Paquete: cl.villagranquiroz.ohm_launcher</p>
   <div class="box" lang="es"><strong>Sin anuncios, analítica, cuentas, rastreo ni nube del desarrollador.</strong> Esta política describe la edición de OhmLauncher para Google Play.</div>
 
   <section lang="es">
     <h2>Información guardada en el teléfono</h2>
     <p>OhmLauncher guarda las preferencias del lanzador, favoritos, widgets, plugins locales, temas, fondos, ajustes del terminal y datos opcionales de vinculación con un computador en el almacenamiento específico de la aplicación. Lee información de las aplicaciones instaladas, como nombre, ícono, identificador de paquete y actividad de inicio, solo para mostrarlas, buscarlas y abrirlas. Villagrán &amp; Quiroz no recibe esta información.</p>
+    <p>Si importas un widget OWL, Ohm lee el documento que seleccionas mediante el selector de Android y guarda una copia privada del texto compatible en su catálogo local (hasta 64 KiB por fuente y 64 fuentes importadas). No conserva un permiso de acceso al documento ni sube la fuente a un servidor. Quitar una instancia del escritorio deja su fuente disponible para reutilizarla; borrar los datos de la app o desinstalarla elimina el catálogo.</p>
 
     <h2>Micrófono</h2>
     <p>El acceso opcional al micrófono se usa para los efectos Visualizer y TTFX que reaccionan al audio. Las muestras se analizan en el teléfono en tiempo real y no se graban, guardan, recopilan, comparten ni transmiten. Puedes denegar o revocar este permiso; el lanzador seguirá funcionando.</p>
@@ -54,14 +64,22 @@
     <p>Puedes vincular OhmLauncher con un computador Omarchy escaneando o abriendo un enlace QR. El enlace proporciona la dirección local del computador y un token de vinculación. El teléfono realiza solicitudes HTTP directas y autenticadas a ese computador en la red local. Envía datos básicos de conexión (la dirección local del teléfono, un valor de puerto de la aplicación y el modelo del dispositivo), además de tus selecciones de tema o fondo, y recibe ajustes de tema e imágenes de fondo. Este tráfico no pasa por un servidor de Villagrán &amp; Quiroz.</p>
     <p>Esta conexión HTTP local se autentica con el token de vinculación, pero no está cifrada y no usa HTTPS. Vincula únicamente un computador bajo tu control en una red local de confianza. Puedes desconectarlo desde OhmLauncher y eliminar los datos guardados borrando el almacenamiento de la aplicación o desinstalándola.</p>
 
+    <h2>Omarchy Link independiente</h2>
+    <p>Omarchy Link conecta directamente con un computador que aprobaste, mediante su propia conexión TLS con autenticación mutua, certificado fijado y permisos por dispositivo. No requiere Flux. Intercambia el estado de conexión, la información cubierta por los permisos que aprobaste y los datos de temas compatibles con ese computador, no con un servidor del desarrollador. La conexión mediante OmaBridge está en desarrollo y no se habilita al instalar esta actualización.</p>
+    <p>Las rutas de compatibilidad antiguas, habilitadas por separado, pueden usar Flux y documentos cifrados con CMS. Si utilizas explícitamente una función antigua de respuesta, el texto va a tu computador vinculado y este puede entregarlo a un proveedor de IA que hayas configurado. La ventana predeterminada de Omi no redacta respuestas ni incorpora conversaciones o terminales. Los metadatos de entrega y borradores antiguos permanecen en el almacenamiento privado hasta resolverse o eliminarse; borrar los datos de la app o desinstalarla elimina ese almacenamiento. Estas funciones de compatibilidad son independientes de la conexión propia de Omarchy Link.</p>
+
+    <h2>Omi y avisos de trabajos de o3</h2>
+    <p>Cuando habilitas explícitamente el acceso a notificaciones en los ajustes de Android, Ohm filtra los avisos para usar únicamente la app o3 (dev.avillagran.ot3android) y sus grupos declarados de trabajo. Los muestra agrupados en atención, finalizados y estado del trabajo. Tocar un aviso abre o3. Android concede acceso amplio a las notificaciones; esta función de Ohm para Play procesa solo los avisos de trabajos de o3. No utiliza el texto de notificaciones de otras apps.</p>
+    <p>Los títulos y textos se mantienen en memoria, con un máximo de 50 avisos actuales, y se eliminan cuando se retira o vence el aviso o se desconecta el lector. No se guardan en un historial ni se envían a Omarchy Link, a Flux o a un servidor. Revocar el acceso a notificaciones detiene esta función sin desactivar el lanzador. Puedes usar el lanzador y abrir o3 sin conceder el acceso.</p>
+
     <h2>Fondo de pantalla y accesibilidad</h2>
     <p>OhmLauncher puede aplicar el fondo seleccionado o sincronizado como fondo de la pantalla de inicio de Android. Su servicio opcional de accesibilidad solo ejecuta la acción Recientes de Android después de que presionas directamente el botón Recientes del lanzador. El servicio no puede leer el contenido de las ventanas, realizar gestos, escribir, tocar, deslizar, recopilar datos ni aceptar comandos de red.</p>
 
     <h2>Funciones excluidas de la edición de Google Play</h2>
-    <p>La edición de Google Play no ofrece pantalla compartida, transferencia de archivos, sincronización del portapapeles, acceso a notificaciones, entrada remota, control completo mediante accesibilidad, acceso amplio al almacenamiento ni un servidor entrante en la red local.</p>
+    <p>La edición de Google Play no ofrece pantalla compartida, transferencia de archivos, sincronización del portapapeles, duplicación general de notificaciones, entrada remota, control completo mediante accesibilidad, acceso amplio al almacenamiento ni un servidor entrante en la red local.</p>
 
     <h2>Compartición, retención y eliminación</h2>
-    <p>Villagrán &amp; Quiroz no recopila, vende ni comparte datos personales de OhmLauncher. Los datos locales permanecen en el teléfono hasta que borras el almacenamiento de la aplicación o la desinstalas. Un computador vinculado puede conservar selecciones de tema o fondo según los ajustes que controlas en ese computador. Puedes revocar los permisos en los ajustes de Android.</p>
+    <p>Villagrán &amp; Quiroz no recopila, vende ni comparte datos personales de OhmLauncher. Los datos locales permanecen en el teléfono hasta que borras el almacenamiento de la aplicación o la desinstalas. Un computador vinculado puede conservar selecciones de tema o fondo, recibos de entrega y su base de datos local Herdr según los ajustes que controlas en ese computador, y un proveedor de IA que hayas configurado allí puede procesar tus respuestas bajo la política propia de ese proveedor. Puedes revocar los permisos en los ajustes de Android.</p>
 
     <h2>Menores</h2>
     <p>OhmLauncher es una utilidad para público general y no está diseñada ni dirigida a menores de 13 años.</p>

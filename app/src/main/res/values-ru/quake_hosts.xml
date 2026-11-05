@@ -1,0 +1,28 @@
+<resources>
+    <string name="quake_phone_shell">Оболочка телефона</string>
+    <string name="quake_hosts_title">Herdr / Узлы</string>
+    <string name="quake_hosts_description">Каталоги Link, среды телефона и прямые SSH-подключения разделены. Предпросмотр терминала не разрешает ввод данных агенту.</string>
+    <string name="quake_link_connect">Подключиться к Omarchy Link</string>
+    <string name="quake_local_herdr">Открыть Herdr на этом телефоне</string>
+    <string name="quake_direct_description">Полная версия: подключайтесь напрямую по SSH, если Link недоступен. Проверьте ключ узла в терминале. Учётные данные остаются в SSH-клиенте и не сохраняются в этом списке узлов.</string>
+    <string name="quake_play_boundary">Play сохраняет аутентифицированный доступ к чтению через Link. Локальный Herdr и прямые инструменты SSH не включены. Интерактивное управление Link пока отключено.</string>
+    <string name="quake_host_name">Название узла</string>
+    <string name="quake_host_address">Адрес узла или имя DNS</string>
+    <string name="quake_host_user">Пользователь SSH</string>
+    <string name="quake_host_port">Порт SSH</string>
+    <string name="quake_host_herdr">Открыть Herdr на узле вместо его оболочки</string>
+    <string name="quake_save_host">Сохранить узел (без подключения)</string>
+    <string name="quake_host_delete">Удалить узел</string>
+    <string name="quake_host_invalid">Проверьте узел, пользователя и порт. Сохранённые узлы не изменены.</string>
+    <string name="quake_host_store_failed">Не удалось прочитать или сохранить узлы. Существующие данные сохранены.</string>
+    <string name="quake_terminal_failed">Не удалось запустить терминал. Встроенная среда может быть недоступна на устройстве. Замещающая оболочка не открывалась.</string>
+    <string name="quake_terminal_busy">Отключите текущий терминал Herdr/SSH перед выбором другой цели.</string>
+    <string name="quake_terminal_disconnect">Отключить / Назад к узлам</string>
+    <string name="quake_terminal_confirm">Открыть независимый интерактивный терминал для этой цели? Он не подключается к выбранному агенту Omi. Herdr открывает рабочую область по умолчанию и может запустить собственный сервер. Существующие сессии не перехватываются.</string>
+    <string name="quake_terminal_open">Открыть терминал</string>
+    <string name="quake_disconnect_confirm">Закрыть этот клиент терминала? Оболочка телефона остаётся отдельной. Команды остановки сервера Herdr или закрытия агента не отправляются.</string>
+    <string name="quake_host_endpoint">%1$s@%2$s:%3$d · %4$s</string>
+    <string name="quake_host_shell_mode">Оболочка SSH</string>
+    <string name="quake_host_herdr_mode">Herdr через SSH</string>
+    <string name="quake_edit_drafts">Изменить локальные черновики Herdr</string>
+</resources>

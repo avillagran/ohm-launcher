@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · projecten en agents</string>
+    <string name="omi_configure_herdr">Herdr instellen</string>
+    <string name="omi_configure_herdr_summary">Herdr verbinden en pc-toegang beheren</string>
+    <string name="omi_no_hosts">Geen Herdr-hosts beschikbaar</string>
+    <string name="omi_no_projects">Geen actuele projecten waargenomen</string>
+    <string name="omi_no_agents">Geen actuele agents waargenomen</string>
+    <string name="omi_host_connected">Verbonden</string>
+    <string name="omi_host_offline">Offline</string>
+    <string name="omi_project_current">Actueel</string>
+    <string name="omi_project_stale">Verouderde waarneming</string>
+    <string name="omi_project_offline">Offline</string>
+    <string name="omi_activity_line">Activiteit · %1$s</string>
+    <string name="omi_last_message_line">Laatste bericht · %1$s</string>
+    <string name="omi_metadata_unavailable">Niet beschikbaar</string>
+    <string name="omi_agent_accessibility">%1$s, %2$s</string>
+    <string name="omi_agent_working">Bezig</string>
+    <string name="omi_agent_blocked">Aandacht vereist</string>
+    <string name="omi_agent_done">Voltooid</string>
+    <string name="omi_agent_idle">Inactief</string>
+    <string name="omi_agent_unknown">Onbekende status</string>
+    <string name="omi_pending_deliveries">Openstaande antwoorden</string>
+    <string name="omi_pending_accessibility">Openstaand antwoord %1$s, %2$s</string>
+    <string name="omi_pending_delivery_line">Antwoord %1$s · %2$s</string>
+    <string name="omi_delivery_draft">Concept</string>
+    <string name="omi_delivery_queued">In de wachtrij · niet bevestigd</string>
+    <string name="omi_delivery_claimed">Overgenomen · nog niet afgerond</string>
+    <string name="omi_delivery_ambiguous">Onzeker · ontvangstbewijs bekijken</string>
+    <string name="omi_delivery_unconfirmed">Niet bevestigd · ontvangstbewijs bekijken</string>
+</resources>

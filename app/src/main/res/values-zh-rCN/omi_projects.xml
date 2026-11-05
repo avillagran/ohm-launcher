@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · 项目和智能体</string>
+    <string name="omi_configure_herdr">配置 Herdr</string>
+    <string name="omi_configure_herdr_summary">连接 Herdr 并管理电脑访问权限</string>
+    <string name="omi_no_hosts">没有可用的 Herdr 主机</string>
+    <string name="omi_no_projects">未观察到当前项目</string>
+    <string name="omi_no_agents">未观察到当前智能体</string>
+    <string name="omi_host_connected">已连接</string>
+    <string name="omi_host_offline">离线</string>
+    <string name="omi_project_current">当前</string>
+    <string name="omi_project_stale">观测已过期</string>
+    <string name="omi_project_offline">离线</string>
+    <string name="omi_activity_line">活动 · %1$s</string>
+    <string name="omi_last_message_line">最后一条消息 · %1$s</string>
+    <string name="omi_metadata_unavailable">不可用</string>
+    <string name="omi_agent_accessibility">%1$s，%2$s</string>
+    <string name="omi_agent_working">正在工作</string>
+    <string name="omi_agent_blocked">需要处理</string>
+    <string name="omi_agent_done">已完成</string>
+    <string name="omi_agent_idle">空闲</string>
+    <string name="omi_agent_unknown">状态未知</string>
+    <string name="omi_pending_deliveries">待处理的回复</string>
+    <string name="omi_pending_accessibility">待处理的回复 %1$s，%2$s</string>
+    <string name="omi_pending_delivery_line">回复 %1$s · %2$s</string>
+    <string name="omi_delivery_draft">草稿</string>
+    <string name="omi_delivery_queued">已排队 · 未确认</string>
+    <string name="omi_delivery_claimed">已接手 · 尚未完成</string>
+    <string name="omi_delivery_ambiguous">状态不确定 · 请检查回执</string>
+    <string name="omi_delivery_unconfirmed">尚未确认 · 请检查回执</string>
+</resources>

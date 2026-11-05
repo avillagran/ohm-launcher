@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Configuración de Herdr</string>
+    <string name="herdr_config_description">Crea y edita borradores locales de visualización. Permanecen en este dispositivo hasta que los sincronices explícitamente con tu PC.</string>
+    <string name="herdr_config_add">Añadir</string>
+    <string name="herdr_config_edit">Editar seleccionado</string>
+    <string name="herdr_config_delete">Eliminar seleccionado</string>
+    <string name="herdr_config_save">Guardar borrador</string>
+    <string name="herdr_config_cancel">Cancelar</string>
+    <string name="herdr_config_name">Nombre</string>
+    <string name="herdr_config_color">Color</string>
+    <string name="herdr_config_name_hint">Nombre visible</string>
+    <string name="herdr_config_color_hint">Color, por ejemplo #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Borrador local · Sin sincronizar</string>
+    <string name="herdr_config_empty">Aún no hay borradores locales.</string>
+    <string name="herdr_config_select_first">Selecciona primero un borrador.</string>
+    <string name="herdr_config_validation_error">Revisa el nombre e introduce un color con formato #RRGGBB. No se modificaron los borradores guardados.</string>
+    <string name="herdr_config_saved">Borrador guardado en este dispositivo.</string>
+    <string name="herdr_config_deleted">Borrador local eliminado.</string>
+</resources>

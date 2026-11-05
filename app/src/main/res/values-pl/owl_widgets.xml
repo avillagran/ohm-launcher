@@ -1,0 +1,7 @@
+<resources>
+    <string name="menu_owl_widgets">OWL · Omalauncher</string>
+    <string name="owl_clock">Zegar</string>
+    <string name="owl_battery">Bateria</string>
+    <string name="owl_widget_unavailable">Widżet OWL jest niedostępny</string>
+    <string name="owl_no_space">Brak miejsca. Najpierw przesuń lub usuń inny widżet.</string>
+</resources>

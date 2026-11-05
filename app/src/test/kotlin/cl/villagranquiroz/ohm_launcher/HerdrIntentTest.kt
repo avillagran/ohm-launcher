@@ -15,11 +15,11 @@ class HerdrIntentTest {
     @Test fun privateDraftAndStableIDSurviveRecreationThenAnUncertainAttemptNeverResends() {
         val directory=Files.createTempDirectory("herdr-intent-").toFile()
         try {
-            val file=directory.resolve("journal.json");val journal=HerdrJournalFile(file)
+            val file=directory.resolve("journal.json");val journal=HerdrJournalFile(file, JvmHerdrJournalIo())
             val firstTransport=Any();val first=ready(journal,firstTransport)
             val draft=first.saveDraft(peer,firstTransport,agent,"synthetic\n  ")
             first.disconnect(peer,firstTransport)
-            val nextTransport=Any();val reopened=ready(HerdrJournalFile(file),nextTransport)
+            val nextTransport=Any();val reopened=ready(HerdrJournalFile(file, JvmHerdrJournalIo()),nextTransport)
             assertEquals(draft,reopened.draft(peer,agent))
             assertEquals(draft.id,reopened.saveDraft(peer,nextTransport,agent,draft.draft).id)
             reopened.record(peer,nextTransport,agent,draft.id)
@@ -28,18 +28,18 @@ class HerdrIntentTest {
             assertFalse(reopened.claimFirstWrite(peer,nextTransport,agent,draft.id))
             assertFalse(file.readText().contains("synthetic"))
             val recreatedTransport=Any()
-            val recreated=ready(HerdrJournalFile(file),recreatedTransport)
+            val recreated=ready(HerdrJournalFile(file, JvmHerdrJournalIo()),recreatedTransport)
             assertEquals(draft.id,recreated.views().single().deliveries.single().id)
             assertEquals("unconfirmed",recreated.views().single().deliveries.single().status)
             assertFalse(recreated.canReply(peer,Any(),agent))
             assertNull(recreated.draft(peer,agent))
             assertFalse(recreated.claimFirstWrite(peer,recreatedTransport,agent,draft.id))
-        } finally { directory.deleteRecursively() }
+        } finally { directory.deleteTreeNoFollow() }
     }
     @Test fun changedOwnerOrSourceClearsDraftButRetainsOriginalAttemptForInspection() {
         val directory=Files.createTempDirectory("herdr-intent-owner-").toFile()
         try {
-            val journal=HerdrJournalFile(directory.resolve("journal.json"));val transport=Any();val store=ready(journal,transport)
+            val journal=HerdrJournalFile(directory.resolve("journal.json"), JvmHerdrJournalIo());val transport=Any();val store=ready(journal,transport)
             val old=store.saveDraft(peer,transport,agent,"synthetic")
             val changed=agent.copy(ownerRef="d".repeat(64))
             store.apply(peer,transport,HerdrEvent.Catalog(listOf(instance.copy(agents=listOf(changed)))))
@@ -51,12 +51,12 @@ class HerdrIntentTest {
             store.apply(peer,next,HerdrEvent.Catalog(listOf(instance.copy(agents=listOf(changed.copy(session="source-2"))))))
             assertFalse(store.canSendRecorded(peer,next,changed,draft.id))
             assertEquals(draft.id,store.views().single().deliveries.single().id)
-        } finally { directory.deleteRecursively() }
+        } finally { directory.deleteTreeNoFollow() }
     }
     @Test fun ackCannotResolveAndReceiptMustBindTheSavedSessionAndOwner() {
         val directory=Files.createTempDirectory("herdr-intent-receipt-").toFile()
         try {
-            val transport=Any();val store=ready(HerdrJournalFile(directory.resolve("journal.json")),transport)
+            val transport=Any();val store=ready(HerdrJournalFile(directory.resolve("journal.json"), JvmHerdrJournalIo()),transport)
             val row=store.saveDraft(peer,transport,agent,"synthetic");store.record(peer,transport,agent,row.id)
             store.apply(peer,transport,HerdrEvent.Sent("link:"+agent.key,null))
             for(receipt in listOf(HerdrReceipt(row.id,agent.key,"settled","old",agent.ownerRef),HerdrReceipt(row.id,agent.key,"settled",agent.session,"0".repeat(64))))
@@ -65,7 +65,7 @@ class HerdrIntentTest {
             store.apply(peer,transport,HerdrEvent.Detail(agent,listOf(HerdrReceipt(row.id,agent.key,"settled",agent.session,agent.ownerRef))))
             assertEquals("settled",store.views().single().deliveries.single().status)
             assertTrue(store.canReply(peer,transport,agent))
-        } finally { directory.deleteRecursively() }
+        } finally { directory.deleteTreeNoFollow() }
     }
     @Test fun blockedFetchFromPreviousHttpGenerationCannotApplyTheme() {
         val link=OmarchyHttpLink();val old=link.begin(OmarchyPeer("192.0.2.1",8753,"old","synthetic_token_1"))

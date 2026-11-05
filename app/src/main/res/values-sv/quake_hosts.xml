@@ -1,0 +1,28 @@
+<resources>
+    <string name="quake_phone_shell">Telefonens skal</string>
+    <string name="quake_hosts_title">Herdr / Värdar</string>
+    <string name="quake_hosts_description">Link-kataloger, telefonens körmiljöer och direkta SSH-anslutningar är separata. En terminalförhandsvisning ger inte rätt att skriva till en agent.</string>
+    <string name="quake_link_connect">Anslut till Omarchy Link</string>
+    <string name="quake_local_herdr">Öppna Herdr på denna telefon</string>
+    <string name="quake_direct_description">Fullständig utgåva: anslut direkt med SSH när Link inte är tillgängligt. Verifiera värdnyckeln i terminalen. Inloggningsuppgifter stannar i SSH-klienten och sparas inte i värdlistan.</string>
+    <string name="quake_play_boundary">Play behåller autentiserad läsåtkomst via Link. Lokal Herdr och direkta SSH-verktyg ingår inte. Interaktiv Link-styrning är ännu inte aktiverad.</string>
+    <string name="quake_host_name">Värdetikett</string>
+    <string name="quake_host_address">Värdadress eller DNS-namn</string>
+    <string name="quake_host_user">SSH-användare</string>
+    <string name="quake_host_port">SSH-port</string>
+    <string name="quake_host_herdr">Öppna Herdr på värden i stället för dess skal</string>
+    <string name="quake_save_host">Spara värd (utan anslutning)</string>
+    <string name="quake_host_delete">Ta bort värd</string>
+    <string name="quake_host_invalid">Kontrollera värd, användare och port. Sparade värdar ändrades inte.</string>
+    <string name="quake_host_store_failed">Sparade värdar kunde inte läsas eller sparas. Befintliga data bevarades.</string>
+    <string name="quake_terminal_failed">Terminalen kunde inte starta. Den medföljande körmiljön kanske inte är tillgänglig på enheten. Inget ersättningsskal öppnades.</string>
+    <string name="quake_terminal_busy">Koppla från den aktuella Herdr/SSH-terminalen innan du väljer ett annat mål.</string>
+    <string name="quake_terminal_disconnect">Koppla från / Tillbaka till värdar</string>
+    <string name="quake_terminal_confirm">Öppna en oberoende interaktiv terminal för detta mål? Den ansluter inte till en vald Omi-agent. Herdr öppnar standardarbetsytan och kan starta en egen server. Befintliga sessioner tas inte över.</string>
+    <string name="quake_terminal_open">Öppna terminal</string>
+    <string name="quake_disconnect_confirm">Stäng denna terminalklient? Telefonens skal förblir separat. Inget kommando skickas för att stoppa Herdr-servern eller stänga en agent.</string>
+    <string name="quake_host_endpoint">%1$s@%2$s:%3$d · %4$s</string>
+    <string name="quake_host_shell_mode">SSH-skal</string>
+    <string name="quake_host_herdr_mode">Herdr via SSH</string>
+    <string name="quake_edit_drafts">Redigera lokala Herdr-utkast</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="omi_open_in_quake">Відкрити сеанс у Quake</string>
+    <string name="omi_quake_read_only">Віддалений сеанс Herdr · лише читання</string>
+</resources>

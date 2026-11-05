@@ -39,6 +39,15 @@ class TtfxRestartPolicyTest {
     }
 
     @Test
+    fun displayIsDecimatedToTwentyFramesPerSecondWithoutSlowingSlowEngines() {
+        assertEquals(50L, TtfxFrameRatePolicy.displayIntervalMillis(120))
+        assertEquals(50L, TtfxFrameRatePolicy.displayIntervalMillis(30))
+        assertEquals(50L, TtfxFrameRatePolicy.displayIntervalMillis(20))
+        assertEquals(66L, TtfxFrameRatePolicy.displayIntervalMillis(15))
+        assertEquals(200L, TtfxFrameRatePolicy.displayIntervalMillis(5))
+    }
+
+    @Test
     fun positionAndAudioChangesDoNotRestartProcess() {
         assertFalse(requiresTtfxRestart(base, base.copy(textX = 0.2, textY = 0.8)))
         assertFalse(requiresTtfxRestart(base, base.copy(audio = !base.audio, intensity = 9, reactivity = 5)))

@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · परियोजनाएँ और एजेंट</string>
+    <string name="omi_configure_herdr">Herdr कॉन्फ़िगर करें</string>
+    <string name="omi_configure_herdr_summary">Herdr जोड़ें और पीसी की पहुँच प्रबंधित करें</string>
+    <string name="omi_no_hosts">कोई Herdr होस्ट उपलब्ध नहीं है</string>
+    <string name="omi_no_projects">कोई मौजूदा परियोजना नहीं मिली</string>
+    <string name="omi_no_agents">कोई मौजूदा एजेंट नहीं मिला</string>
+    <string name="omi_host_connected">जुड़ा हुआ</string>
+    <string name="omi_host_offline">ऑफ़लाइन</string>
+    <string name="omi_project_current">मौजूदा</string>
+    <string name="omi_project_stale">पुराना अवलोकन</string>
+    <string name="omi_project_offline">ऑफ़लाइन</string>
+    <string name="omi_activity_line">गतिविधि · %1$s</string>
+    <string name="omi_last_message_line">अंतिम संदेश · %1$s</string>
+    <string name="omi_metadata_unavailable">उपलब्ध नहीं</string>
+    <string name="omi_agent_accessibility">%1$s, %2$s</string>
+    <string name="omi_agent_working">कार्यरत</string>
+    <string name="omi_agent_blocked">ध्यान देने की आवश्यकता</string>
+    <string name="omi_agent_done">पूरा हुआ</string>
+    <string name="omi_agent_idle">निष्क्रिय</string>
+    <string name="omi_agent_unknown">अज्ञात स्थिति</string>
+    <string name="omi_pending_deliveries">लंबित जवाब</string>
+    <string name="omi_pending_accessibility">लंबित जवाब %1$s, %2$s</string>
+    <string name="omi_pending_delivery_line">जवाब %1$s · %2$s</string>
+    <string name="omi_delivery_draft">मसौदा</string>
+    <string name="omi_delivery_queued">कतार में · पुष्टि नहीं हुई</string>
+    <string name="omi_delivery_claimed">जिम्मा लिया गया · पूरा नहीं हुआ</string>
+    <string name="omi_delivery_ambiguous">अनिश्चित · रसीद देखें</string>
+    <string name="omi_delivery_unconfirmed">अपुष्ट · रसीद देखें</string>
+</resources>

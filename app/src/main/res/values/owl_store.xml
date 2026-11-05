@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="owl_store_gallery">Gallery</string>
+    <string name="owl_store_title">Omalauncher widget store</string>
+    <string name="owl_store_loading">Loading the catalog and checking which widgets Ohm can run…</string>
+    <string name="owl_store_summary">Omalauncher store · %1$d of %2$d compatible</string>
+    <string name="owl_store_failed">Could not load the widget store: %1$s</string>
+    <string name="owl_store_compatible">✓ Compatible · tap to add</string>
+    <string name="owl_store_needs_linux">Needs the Linux environment (not available in Ohm yet)</string>
+    <string name="owl_store_needs_level">Needs OWL %1$d (Ohm supports %2$d)</string>
+    <string name="owl_store_unsupported">Not supported yet: %1$s</string>
+    <string name="owl_store_item_failed">Unavailable: %1$s</string>
+</resources>

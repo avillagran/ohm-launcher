@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · projets et agents</string>
+    <string name="omi_configure_herdr">Configurer Herdr</string>
+    <string name="omi_configure_herdr_summary">Connecter Herdr et gérer les accès au PC</string>
+    <string name="omi_no_hosts">Aucun hôte Herdr disponible</string>
+    <string name="omi_no_projects">Aucun projet actuel observé</string>
+    <string name="omi_no_agents">Aucun agent actuel observé</string>
+    <string name="omi_host_connected">Connecté</string>
+    <string name="omi_host_offline">Hors ligne</string>
+    <string name="omi_project_current">Actuel</string>
+    <string name="omi_project_stale">Observation obsolète</string>
+    <string name="omi_project_offline">Hors ligne</string>
+    <string name="omi_activity_line">Activité · %1$s</string>
+    <string name="omi_last_message_line">Dernier message · %1$s</string>
+    <string name="omi_metadata_unavailable">Indisponible</string>
+    <string name="omi_agent_accessibility">%1$s, %2$s</string>
+    <string name="omi_agent_working">En cours</string>
+    <string name="omi_agent_blocked">Attention requise</string>
+    <string name="omi_agent_done">Terminé</string>
+    <string name="omi_agent_idle">Inactif</string>
+    <string name="omi_agent_unknown">État inconnu</string>
+    <string name="omi_pending_deliveries">Réponses en attente</string>
+    <string name="omi_pending_accessibility">Réponse en attente %1$s, %2$s</string>
+    <string name="omi_pending_delivery_line">Réponse %1$s · %2$s</string>
+    <string name="omi_delivery_draft">Brouillon</string>
+    <string name="omi_delivery_queued">En file · non confirmé</string>
+    <string name="omi_delivery_claimed">Pris en charge · non finalisé</string>
+    <string name="omi_delivery_ambiguous">Incertain · vérifier le reçu de livraison</string>
+    <string name="omi_delivery_unconfirmed">Non confirmé · vérifier le reçu de livraison</string>
+</resources>

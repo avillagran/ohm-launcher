@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Herdr-configuratie</string>
+    <string name="herdr_config_description">Maak lokale weergavedrafts en bewerk ze. Ze blijven op dit apparaat totdat je ze expliciet met je pc synchroniseert.</string>
+    <string name="herdr_config_add">Toevoegen</string>
+    <string name="herdr_config_edit">Selectie bewerken</string>
+    <string name="herdr_config_delete">Selectie verwijderen</string>
+    <string name="herdr_config_save">Concept opslaan</string>
+    <string name="herdr_config_cancel">Annuleren</string>
+    <string name="herdr_config_name">Naam</string>
+    <string name="herdr_config_color">Kleur</string>
+    <string name="herdr_config_name_hint">Weergavenaam</string>
+    <string name="herdr_config_color_hint">Kleur, bijvoorbeeld #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Lokaal concept · Niet gesynchroniseerd</string>
+    <string name="herdr_config_empty">Nog geen lokale concepten.</string>
+    <string name="herdr_config_select_first">Selecteer eerst een concept.</string>
+    <string name="herdr_config_validation_error">Controleer de naam en voer een kleur in #RRGGBB-formaat in. Je opgeslagen concepten zijn niet gewijzigd.</string>
+    <string name="herdr_config_saved">Concept opgeslagen op dit apparaat.</string>
+    <string name="herdr_config_deleted">Lokaal concept verwijderd.</string>
+</resources>

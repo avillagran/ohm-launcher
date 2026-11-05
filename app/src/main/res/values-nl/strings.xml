@@ -15,6 +15,12 @@
     <string name="menu_delete">Verwijderen</string>
     <string name="menu_desktops">Desktops</string>
     <string name="menu_personalize">Personaliseer</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">Omi op het bureaublad weergeven</string>
+    <string name="omi_badge_style">Meldingsindicator</string>
+    <string name="omi_badge_balloon">Ballon met aantal</string>
+    <string name="omi_badge_dot">Punt</string>
+    <string name="omi_badge_none">Geen</string>
     <string name="menu_exit_edit">Sluit het bewerken af</string>
     <string name="menu_edit_widgets">Widgets bewerken</string>
     <string name="menu_desktop">Bureaublad</string>

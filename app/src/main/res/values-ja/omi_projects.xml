@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · プロジェクトとエージェント</string>
+    <string name="omi_configure_herdr">Herdr を設定</string>
+    <string name="omi_configure_herdr_summary">Herdr を接続して PC へのアクセスを管理</string>
+    <string name="omi_no_hosts">利用可能な Herdr ホストはありません</string>
+    <string name="omi_no_projects">現在のプロジェクトは見つかっていません</string>
+    <string name="omi_no_agents">現在のエージェントは見つかっていません</string>
+    <string name="omi_host_connected">接続済み</string>
+    <string name="omi_host_offline">オフライン</string>
+    <string name="omi_project_current">現在</string>
+    <string name="omi_project_stale">古い観測情報</string>
+    <string name="omi_project_offline">オフライン</string>
+    <string name="omi_activity_line">アクティビティ · %1$s</string>
+    <string name="omi_last_message_line">最終メッセージ · %1$s</string>
+    <string name="omi_metadata_unavailable">利用不可</string>
+    <string name="omi_agent_accessibility">%1$s、%2$s</string>
+    <string name="omi_agent_working">作業中</string>
+    <string name="omi_agent_blocked">対応が必要</string>
+    <string name="omi_agent_done">完了</string>
+    <string name="omi_agent_idle">待機中</string>
+    <string name="omi_agent_unknown">状態不明</string>
+    <string name="omi_pending_deliveries">保留中の返信</string>
+    <string name="omi_pending_accessibility">保留中の返信 %1$s、%2$s</string>
+    <string name="omi_pending_delivery_line">返信 %1$s · %2$s</string>
+    <string name="omi_delivery_draft">下書き</string>
+    <string name="omi_delivery_queued">キュー済み · 未確認</string>
+    <string name="omi_delivery_claimed">引き受け済み · 未完了</string>
+    <string name="omi_delivery_ambiguous">不確実 · 受領記録を確認</string>
+    <string name="omi_delivery_unconfirmed">未確認 · 受領記録を確認</string>
+</resources>

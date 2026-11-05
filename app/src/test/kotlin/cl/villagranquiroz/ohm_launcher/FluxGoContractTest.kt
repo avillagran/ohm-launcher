@@ -13,7 +13,7 @@ class FluxGoContractTest {
             }
             val frame = JSONObject().put("type", fixture.getString("identityType"))
                 .put("id", 1).put("body", fixture.getJSONObject("identity")).toString()
-            assertEquals("Flux interoperability test", FluxWire.parseIdentity(frame, fixture.getString("goId"), dialect))
+            assertEquals("Flux interoperability test", FluxWire.parseIdentity(frame, fixture.getString("goId"), dialect, playStore = false))
             assertTrue(FluxWire.supportsMedia(frame))
             assertTrue(FluxWire.supportsRemoteInput(frame))
             assertTrue(FluxWire.supportsInputApproval(frame))

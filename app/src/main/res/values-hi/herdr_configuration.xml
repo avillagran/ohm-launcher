@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Herdr कॉन्फ़िगरेशन</string>
+    <string name="herdr_config_description">स्थानीय डिस्प्ले ड्राफ़्ट बनाएँ और संपादित करें। PC से स्पष्ट रूप से सिंक करने तक ये इसी डिवाइस पर रहेंगे।</string>
+    <string name="herdr_config_add">जोड़ें</string>
+    <string name="herdr_config_edit">चुना हुआ संपादित करें</string>
+    <string name="herdr_config_delete">चुना हुआ हटाएँ</string>
+    <string name="herdr_config_save">ड्राफ़्ट सहेजें</string>
+    <string name="herdr_config_cancel">रद्द करें</string>
+    <string name="herdr_config_name">नाम</string>
+    <string name="herdr_config_color">रंग</string>
+    <string name="herdr_config_name_hint">डिस्प्ले नाम</string>
+    <string name="herdr_config_color_hint">रंग, उदाहरण #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">स्थानीय ड्राफ़्ट · सिंक नहीं हुआ</string>
+    <string name="herdr_config_empty">अभी कोई स्थानीय ड्राफ़्ट नहीं है।</string>
+    <string name="herdr_config_select_first">पहले कोई ड्राफ़्ट चुनें।</string>
+    <string name="herdr_config_validation_error">नाम जाँचें और #RRGGBB प्रारूप में रंग डालें। सहेजे गए ड्राफ़्ट नहीं बदले गए।</string>
+    <string name="herdr_config_saved">ड्राफ़्ट इस डिवाइस पर सहेजा गया।</string>
+    <string name="herdr_config_deleted">स्थानीय ड्राफ़्ट हटाया गया।</string>
+</resources>

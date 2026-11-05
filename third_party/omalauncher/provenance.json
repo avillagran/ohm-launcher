@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/SimonSchubert/omalauncher",
+  "integration": "git submodule third_party/omalauncher/upstream; app/build.gradle.kts compiles owl/src/main/kotlin and owl/src/test/kotlin from it. No upstream files are copied into Ohm.",
+  "revision": "54f7228003c5c7c1ae9330f68727b0d6262801f0",
+  "release": "0.19.0 (versionCode 30)",
+  "owl_language_level": 18,
+  "license": "MIT",
+  "copyright": "2026 Simon Schubert and contributors",
+  "linked_sources": [
+    "owl/src/main/kotlin/dev/omalauncher/widgets/lang",
+    "owl/src/main/kotlin/dev/omalauncher/widgets/market"
+  ],
+  "linked_tests": "owl/src/test/kotlin (3 tests excluded: they read upstream app/src/main/assets/widgets through a path relative to owl/)",
+  "patches": "none; the former Program.kt assignment patch is no longer needed",
+  "adapted_assets": "app/src/main/assets/owl/ clock and battery definitions adapt upstream examples",
+  "previous_revision": "73d981290037819870743f8b1be3fbc4604cc031"
+}

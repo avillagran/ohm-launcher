@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 internal data class HerdrAgent(val key: String, val instance: String, val session: String,
     val title: String, val status: String, val attention: Boolean, val canReply: Boolean,
-    val ownerRef: String, val seq: Long)
+    val ownerRef: String, val seq: Long, val preview: List<String> = emptyList())
 internal data class HerdrInstance(val id: String, val name: String, val color: String,
     val online: Boolean, val dirty: Boolean, val gap: Boolean, val agents: List<HerdrAgent>)
 internal data class HerdrReceipt(val id: String, val agent: String, val status: String, val session: String = "", val ownerRef: String = "") {
@@ -36,6 +36,18 @@ internal object FluxHerdr {
     private fun JSONObject.label(key: String, max: Int = 256): String = getString(key).also {
         require(it.isNotBlank() && it.length <= max && it.none { c -> c.code < 32 || c.code in 127..159 })
     }
+    private fun previewLines(raw: JSONObject): List<String> {
+        // Optional bounded last-lines snippet from the catalog; absent on
+        // older Link servers, rejected when malformed.
+        val array = raw.optJSONArray("preview") ?: return emptyList()
+        require(array.length() <= 2)
+        return (0 until array.length()).map { i ->
+            val line = array.getString(i)
+            require(line.length <= 120 && line.none { c -> c.code < 32 || c.code in 127..159 })
+            line
+        }
+    }
+
     private fun agent(raw: JSONObject): HerdrAgent {
         require(raw.flag("can_approve") == false)
         val owner = raw.getString("owner_ref")
@@ -46,7 +58,7 @@ internal object FluxHerdr {
         val seq = raw.opt("seq"); require(seq is Number && seq.toLong() >= 0 && seq.toDouble() == seq.toLong().toDouble())
         return HerdrAgent(raw.getString("key").also { require(id.matches(it)) },
             raw.getString("instance").also { require(id.matches(it)) }, raw.label("session"),
-            raw.label("title",120),state,attention,reply,owner,seq.toLong())
+            raw.label("title",120),state,attention,reply,owner,seq.toLong(),previewLines(raw))
     }
 
     fun decode(body: JSONObject, open: ((JSONObject) -> String)? = null, context: ((String) -> Unit)? = null, requireSecure: Boolean = false): HerdrEvent? = runCatching {

@@ -82,6 +82,9 @@ data class LauncherSettings(
     val omarchyPeer: OmarchyPeer?,
     val raw: JSONObject,
     val omarchyClipboardSyncEnabled: Boolean = false,
+    val omiVisible: Boolean = true,
+    val omiBadgeStyle: String = OmiBadgePolicy.STYLE_BALLOON,
+    val omiPos: ControlPosition = ControlPosition(0.90, 0.78),
 ) {
     val effectiveFavoritesBarMode: FavoritesBarMode
         get() = favoritesBarMode ?: when (favoritesBarPosition) {
@@ -128,6 +131,13 @@ data class LauncherSettings(
         position.put("dy", omarchyControlPosition.dy)
         result.put("omarchyControlPos", position)
 
+        result.put("omiVisible", omiVisible)
+        result.put("omiBadgeStyle", OmiBadgePolicy.normalize(omiBadgeStyle))
+        val omiPosition = result.optJSONObject("omiPos") ?: JSONObject()
+        omiPosition.put("dx", OmiDragPolicy.clampX(omiPos.dx))
+        omiPosition.put("dy", OmiDragPolicy.clampY(omiPos.dy))
+        result.put("omiPos", omiPosition)
+
         val peer = omarchyPeer
         if (peer == null) {
             result.put("omarchyPeer", JSONObject.NULL)
@@ -147,6 +157,7 @@ data class LauncherSettings(
 
         fun parse(root: JSONObject): LauncherSettings {
             val position = root.optJSONObject("omarchyControlPos")
+            val omiPosition = root.optJSONObject("omiPos")
             return LauncherSettings(
                 fontFamily = root.string("fontFamily") ?: "Predeterminada",
                 textScale = (root.finiteNumber("textScale") ?: 1.0).coerceIn(0.8, 1.4),
@@ -186,6 +197,12 @@ data class LauncherSettings(
                 omarchyPeer = parsePeer(root.optJSONObject("omarchyPeer")),
                 raw = JSONObject(root.toString()),
                 omarchyClipboardSyncEnabled = root.boolean("omarchyClipboardSyncEnabled") ?: false,
+                omiVisible = root.boolean("omiVisible") ?: true,
+                omiBadgeStyle = OmiBadgePolicy.normalize(root.string("omiBadgeStyle")),
+                omiPos = ControlPosition(
+                    dx = OmiDragPolicy.clampX(omiPosition?.finiteNumber("dx") ?: 0.90),
+                    dy = OmiDragPolicy.clampY(omiPosition?.finiteNumber("dy") ?: 0.78),
+                ),
             )
         }
 

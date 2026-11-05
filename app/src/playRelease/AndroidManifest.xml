@@ -27,18 +27,9 @@
         <service android:name=".ClipboardMonitorService" tools:node="remove" />
         <service android:name=".ScreenCaptureService" tools:node="remove" />
         <service android:name=".OhmGestureAccessibilityService" tools:node="remove" />
-        <service android:name=".OhmNotificationListenerService" tools:node="remove" />
         <service
-            android:name=".OmarchyNavigationService"
-            android:exported="true"
-            android:label="@string/omarchy_navigation_service_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/omarchy_navigation_service_config" />
-        </service>
+            android:name=".OhmNotificationListenerService"
+            android:label="@string/omi_jobs_title"
+            tools:replace="android:label" />
     </application>
 </manifest>

@@ -1,0 +1,15 @@
+{
+  "fixture_kind": "Actual captured stdout of a hash-pinned protected native CLI against an owned real Herdr server/PTY; source profile/session claims and leases synthetic.",
+  "corpus_sha256": "102a3e8e07dce3c2e3ffe9048e0735cbc46bec284cee0a27635c8e5de93cdd7d",
+  "cli_sha256": "3a4b43977ea32c1f5496d929a6499bbc9f26349f7fefe92ad72e7ab33052e13a",
+  "generator_case": "server::headless::tests::protected_control_tests::tests::owner_bound_cli_retains_exact_profile_session_and_existing_pty",
+  "generator_log_sha256": "46cca94132c3add20b78fcdecae86d12cd62d0e23a4a876ee35831448d92aea7",
+  "generator_fixture": "herdr/src/server/headless/tests/protected_source_composition.rs",
+  "upstream": "herdrdev/herdr",
+  "local_adapter_author": "Andr\u00e9s Villagr\u00e1n <andres@villagranquiroz.cl>",
+  "test_only": true,
+  "native_runtime_isolated": true,
+  "peer_permission_verified": false,
+  "human_source_consent_verified": false,
+  "phone_connection_verified": false
+}

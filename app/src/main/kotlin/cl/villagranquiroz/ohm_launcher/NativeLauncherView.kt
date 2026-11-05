@@ -53,6 +53,11 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     private data class EdgeItemDrag(val boxId: String, val itemKey: String, val source: View)
     private data class EdgeItemViewTag(val itemIndex: Int)
     private data class EdgeBoxViewTag(val id: String)
+    private data class OmiLogicalInputs(
+        val visible: Boolean,
+        val badgeStyle: String,
+        val position: ControlPosition,
+    )
 
     var onQuakeRequested: (() -> Unit)? = null
     var onQuakeCloseRequested: (() -> Unit)? = null
@@ -95,6 +100,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     private val clockHandler = Handler(Looper.getMainLooper())
     private var config = LauncherConfig.parse(ConfigStorage.DEFAULT_CONFIG)
     private var settings = LauncherSettings.parse("{}")
+    private var omiLogicalInputs = OmiLogicalInputs(settings.omiVisible, settings.omiBadgeStyle, settings.omiPos)
     private var omarchyTheme: OmarchyThemePalette? = null
     private var themeTransitionTarget: OmarchyThemePalette? = null
     private var pendingThemeSettings: LauncherSettings? = null
@@ -325,15 +331,22 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val omi = omiWidget
+        if (event.actionMasked == MotionEvent.ACTION_DOWN)
+            omiTouchSequence = omi != null && pointInside(omi, event.rawX, event.rawY)
         val routeLauncherGestures = LauncherGestureGate.routeToDesktop(
             widgetEditing = widgetEditing,
             selectorVisible = themeSelector != null,
             modalInputVisible = (0 until childCount).any { getChildAt(it) is FluxTouchpadView },
         )
-        if (routeLauncherGestures) {
+        // Touches that start on Omi belong to the widget (drag or tap), never
+        // to the desktop swipe/pager gestures.
+        if (routeLauncherGestures && !omiTouchSequence) {
             if (!quakeVisible && (drawerVisible || edgeBoxAppSelection != null)) updateDrawerDrag(event)
             gestures.onTouchEvent(event)
         }
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)
+            omiTouchSequence = false
         val handled = super.dispatchTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_UP && orbitalMenu?.awaitsCloseRelease == true) {
             orbitalMenu?.revealCloseAtAnchor()
@@ -531,6 +544,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     }
 
     fun submitSettings(value: LauncherSettings, animateTheme: Boolean = true) {
+        omiLogicalInputs = OmiLogicalInputs(value.omiVisible, value.omiBadgeStyle, value.omiPos)
         val previousTheme = omarchyTheme
         val nextTheme = OmarchyThemePalette.fromSettings(value.raw)
         if (OmarchyThemeTransitionPolicy.shouldQueueForActiveTransition(themeTransitionTarget, nextTheme)) {
@@ -609,20 +623,74 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         renderDesktop()
     }
 
-    private var omiAvatar: View? = null
+    private var omiWidget: OmiWidgetView? = null
+    private var omiPending = 0
+    private var omiTouchSequence = false
+
+    /** Mounts Omi once; badge visibility/count update in place. Omi is the
+     * in-launcher entry for o3 work notifications: present unless disabled, freely
+     * draggable without edit mode, position persisted as a screen fraction. */
+    internal fun restoreOmiPosition(position: OmiPosition) {
+        val widget = omiWidget ?: return
+        val placementRequest = widget.requestDurablePlacementRestore()
+        widget.post {
+            if (omiWidget !== widget || !widget.isAttachedToWindow) {
+                widget.rejectPlacementRestore(placementRequest)
+                return@post
+            }
+            val host = widget.parent as? View
+            if (host == null) {
+                widget.rejectPlacementRestore(placementRequest)
+                return@post
+            }
+            widget.restoreFraction(host.width, host.height, position.dx, position.dy, placementRequest)
+        }
+    }
+
+    internal fun prepareOmiMotionForOwnerRelease() {
+        omiWidget?.prepareForOwnerRelease()
+    }
 
     internal fun submitHerdrAttention(visible: Boolean, count: Int) {
-        omiAvatar?.let(::removeView)
-        omiAvatar = null
-        if (!visible) return
-        val avatar = OmiAvatarView(context, themeColor("accent", 0xFF66E0FF.toInt()), count).apply {
-            contentDescription = "Omi · Herdr · $count pendientes"
-            setOnClickListener { (context as? MainActivity)?.showHerdr() }
+        omiPending = count
+        val omiNow = omiLogicalInputs
+        if (!visible || !omiNow.visible) {
+            omiWidget?.let(::removeView)
+            omiWidget = null
+            return
         }
-        omiAvatar = avatar
-        addView(avatar, LayoutParams(dp(52), dp(52), Gravity.BOTTOM or Gravity.RIGHT).apply {
-            bottomMargin = dp(60); rightMargin = dp(18)
-        })
+        val widget = omiWidget ?: OmiWidgetView(
+            context,
+            tint = { themeColor("dark_background", 0xFF16161E.toInt()) },
+            surface = { themeColor("background", 0xFF1A1B26.toInt()) },
+            foreground = { themeColor("foreground", 0xFFC0CAF5.toInt()) },
+            urgent = { themeColor("urgent", 0xFFF7768E.toInt()) },
+            onOpen = { (context as? MainActivity)?.showOmiNotifications() },
+            onDragEnd = { fx, fy -> (context as? MainActivity)?.setOmiPosition(fx, fy) },
+        ).also { created ->
+            omiWidget = created
+            addView(created, LayoutParams(dp(76), dp(76)))
+        }
+        widget.submit(omiNow.badgeStyle, count.coerceAtLeast(0))
+        val placementRequest = widget.requestPlacementRestore()
+        widget.post {
+            if (omiWidget !== widget || !widget.isAttachedToWindow) {
+                widget.rejectPlacementRestore(placementRequest)
+                return@post
+            }
+            val host = widget.parent as? View
+            if (host == null) {
+                widget.rejectPlacementRestore(placementRequest)
+                return@post
+            }
+            widget.placeFraction(
+                host.width,
+                host.height,
+                omiNow.position.dx,
+                omiNow.position.dy,
+                placementRequest,
+            )
+        }
     }
 
     fun refreshAudioCapture() = ttfx.refreshAudioCapture()
@@ -798,11 +866,26 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         }
         "apps_grid" -> appStrip(apps.take(node.raw.optInt("limit", 8)))
         "plugin_widget" -> renderPlugin(node.raw.optString("pluginId"))
+        "owl_widget" -> OwlWidgetView(context, node.raw.optString("widgetId"), node.width, node.height) { role ->
+            themeColor(role, when (role) {
+                "accent" -> 0xFF7AA2F7.toInt()
+                "muted" -> 0xFF74869A.toInt()
+                "surface", "background" -> 0xFF151D26.toInt()
+                "red" -> 0xFFF7768E.toInt()
+                "green" -> 0xFF9ECE6A.toInt()
+                else -> widgetTextColor(themeColor("foreground", Color.WHITE))
+            })
+        }
         "system_widget" -> renderSystemWidget(node.raw)
-        "herdr" -> OmiAvatarView(context, themeColor("accent", 0xFF66E0FF.toInt()), 0).apply {
+        "herdr" -> OmiAvatarView(
+            context,
+            themeColor("accent", 0xFF66E0FF.toInt()),
+            themeColor("foreground", 0xFFC0CAF5.toInt()),
+            themeColor("urgent", 0xFFF7768E.toInt()),
+        ).apply {
             minimumWidth = dp(52); minimumHeight = dp(52)
-            contentDescription = "Omi · Herdr"
-            setOnClickListener { (context as? MainActivity)?.showHerdr() }
+            contentDescription = "Omi · o3"
+            setOnClickListener { (context as? MainActivity)?.showOmiNotifications() }
         }
         "omarchy_notify" -> OmarchyNotifyView(
             context = context,
@@ -823,7 +906,8 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     private fun renderEditableWidget(node: WidgetNode, index: Int): View {
         val wrapper = FrameLayout(context)
         val child = renderWidget(node)
-        wrapper.addView(child, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        val dimension = if (node.type in setOf("owl_widget", "system_widget")) MATCH_PARENT else WRAP_CONTENT
+        wrapper.addView(child, LayoutParams(dimension, dimension, Gravity.CENTER))
         val startDrag = View.OnLongClickListener {
             wrapper.startDragAndDrop(
                 ClipData.newPlainText("ohm-widget", index.toString()),
@@ -1152,13 +1236,15 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         }
     }
 
+    private data class ClockViewTag(val format: String)
+
     private fun clockView(
         format: String,
         size: Float = 58f,
         color: Int = 0xFFBDEFFF.toInt(),
     ): TextView = label("", size, color).also { view ->
         view.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
-        view.tag = format
+        view.tag = ClockViewTag(format)
         view.text = formatClock(format)
     }
 
@@ -1166,7 +1252,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     private fun updateClocks(group: ViewGroup) {
         for (index in 0 until group.childCount) {
             when (val child = group.getChildAt(index)) {
-                is TextView -> (child.tag as? String)?.let { child.text = formatClock(it) }
+                is TextView -> (child.tag as? ClockViewTag)?.let { child.text = formatClock(it.format) }
                 is ViewGroup -> updateClocks(child)
             }
         }
@@ -2085,15 +2171,14 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     }
 
     private fun gestureServiceConnected(): Boolean =
-        if (BuildConfig.PLAY_STORE_DISTRIBUTION) OmarchyNavigationService.instance != null
-        else OhmGestureAccessibilityService.instance != null
+        NavigationAccessibilityAccess.read(context, BuildConfig.PLAY_STORE_DISTRIBUTION).connected
 
     private fun effectiveOmarchyBarMode(): Boolean =
         OmarchyBarModePolicy.ALWAYS_OMARCHY_MODE
 
     /** Right-side shortcut: only visible while the gesture service is off. */
     private fun refreshAccessibilityShortcut() {
-        val visible = OmarchyBarModePolicy.accessibilityShortcutVisible(gestureServiceConnected())
+        val visible = NavigationAccessibilityAccess.read(context, BuildConfig.PLAY_STORE_DISTRIBUTION).needsPermission
         commandToggle.visibility = if (visible) VISIBLE else GONE
         commandToggleSlot.visibility = if (visible) VISIBLE else GONE
         commandToggle.text = NerdGlyph.HAND
@@ -2857,6 +2942,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                     PeerTransport.OMARCHY_LINK, PeerAction.SEND_TEXT, BuildConfig.PLAY_STORE_DISTRIBUTION)) {
                 add(OmarchyMenuEntry(NerdGlyph.LINK, context.getString(R.string.peer_share_title), action = activity::shareTextWithPeer))
             }
+            add(OmarchyMenuEntry(NerdGlyph.LINK, context.getString(R.string.link_qr_title), action = activity::openSecureLink))
             addAll(activity.fluxMenuEntries())
             add(OmarchyMenuEntry(NerdGlyph.DOWN, context.getString(R.string.menu_install_omarchy_link), action = { activity.openOmarchyLinkInstallationPage() }))
             add(OmarchyMenuEntry(NerdGlyph.CAMERA, context.getString(R.string.menu_read_qr), action = { activity.readOmarchyQr() }))
@@ -2917,6 +3003,53 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                         },
                     ),
                     OmarchyMenuEntry(NerdGlyph.SETTINGS, context.getString(R.string.menu_launcher), action = { activity.showLauncherSettings() }),
+                    OmarchyMenuEntry(
+                        NerdGlyph.SMILE,
+                        context.getString(R.string.menu_omi),
+                        childrenProvider = {
+                            listOf(
+                                OmarchyMenuEntry(
+                                    if (settings.omiVisible) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
+                                    context.getString(R.string.omi_show_widget),
+                                    action = {
+                                        activity.setOmiVisible(!settings.omiVisible)
+                                    },
+                                    staysOpen = true,
+                                ),
+                                OmarchyMenuEntry(
+                                    NerdGlyph.BELL,
+                                    context.getString(R.string.omi_badge_style),
+                                    detail = when (settings.omiBadgeStyle) {
+                                        OmiBadgePolicy.STYLE_DOT -> context.getString(R.string.omi_badge_dot)
+                                        OmiBadgePolicy.STYLE_NONE -> context.getString(R.string.omi_badge_none)
+                                        else -> context.getString(R.string.omi_badge_balloon)
+                                    },
+                                    childrenProvider = {
+                                        listOf(
+                                            OmarchyMenuEntry(
+                                                if (settings.omiBadgeStyle == OmiBadgePolicy.STYLE_BALLOON) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
+                                                context.getString(R.string.omi_badge_balloon),
+                                                action = { activity.setOmiBadgeStyle(OmiBadgePolicy.STYLE_BALLOON) },
+                                                staysOpen = true,
+                                            ),
+                                            OmarchyMenuEntry(
+                                                if (settings.omiBadgeStyle == OmiBadgePolicy.STYLE_DOT) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
+                                                context.getString(R.string.omi_badge_dot),
+                                                action = { activity.setOmiBadgeStyle(OmiBadgePolicy.STYLE_DOT) },
+                                                staysOpen = true,
+                                            ),
+                                            OmarchyMenuEntry(
+                                                if (settings.omiBadgeStyle == OmiBadgePolicy.STYLE_NONE) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
+                                                context.getString(R.string.omi_badge_none),
+                                                action = { activity.setOmiBadgeStyle(OmiBadgePolicy.STYLE_NONE) },
+                                                staysOpen = true,
+                                            ),
+                                        )
+                                    },
+                                ),
+                            )
+                        },
+                    ),
                 ),
             ),
 
@@ -2925,6 +3058,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                 context.getString(R.string.menu_add),
                 children = buildList {
                     add(OmarchyMenuEntry(NerdGlyph.WIDGETS, context.getString(R.string.menu_android_widget), action = { activity.showSystemWidgetPicker(desktopIndex) }))
+                    add(OmarchyMenuEntry(NerdGlyph.WIDGETS, context.getString(R.string.menu_owl_widgets), action = { activity.showOwlWidgetPicker(desktopIndex) }))
                     add(OmarchyMenuEntry(NerdGlyph.PUZZLE, context.getString(R.string.menu_plugin), action = { activity.showPluginPicker(desktopIndex) }))
                     add(OmarchyMenuEntry(NerdGlyph.BELL, context.getString(R.string.omarchy_notify), action = { activity.addOmarchyNotifyWidget(desktopIndex) }))
                     if (!BuildConfig.PLAY_STORE_DISTRIBUTION)

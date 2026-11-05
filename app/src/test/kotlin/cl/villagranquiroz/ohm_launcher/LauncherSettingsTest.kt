@@ -237,6 +237,35 @@ class LauncherSettingsTest {
     }
 
     @Test
+    fun omiWidgetFieldsDefaultRoundTripAndValidate() {
+        val defaults = LauncherSettings.parse("{}")
+        assertTrue(defaults.omiVisible)
+        assertEquals("balloon", defaults.omiBadgeStyle)
+        assertEquals(0.90, defaults.omiPos.dx, 0.0)
+        assertEquals(0.78, defaults.omiPos.dy, 0.0)
+
+        val custom = LauncherSettings.parse(
+            """{"omiVisible":false,"omiBadgeStyle":"dot","omiPos":{"dx":0.25,"dy":0.5}}""",
+        )
+        assertFalse(custom.omiVisible)
+        assertEquals("dot", custom.omiBadgeStyle)
+        assertEquals(ControlPosition(0.25, 0.5), custom.omiPos)
+        val restored = LauncherSettings.parse(custom.toJson().toString())
+        assertFalse(restored.omiVisible)
+        assertEquals("dot", restored.omiBadgeStyle)
+        assertEquals(ControlPosition(0.25, 0.5), restored.omiPos)
+
+        val invalid = LauncherSettings.parse(
+            """{"omiVisible":"yes","omiBadgeStyle":"sparkles","omiPos":{"dx":-4,"dy":9}}""",
+        )
+        assertTrue(invalid.omiVisible)
+        assertEquals("balloon", invalid.omiBadgeStyle)
+        // Out-of-range fractional positions clamp on screen like every numeric setting.
+        assertEquals(0.0, invalid.omiPos.dx, 0.0)
+        assertEquals(1.0, invalid.omiPos.dy, 0.0)
+    }
+
+    @Test
     fun serializationPreservesUnknownRootAndNestedFieldsAndPersistsNullableFields() {
         val parsed = LauncherSettings.parse(
             """{

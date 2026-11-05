@@ -15,6 +15,12 @@
     <string name="menu_delete">Usuwać</string>
     <string name="menu_desktops">Komputery stacjonarne</string>
     <string name="menu_personalize">Być uosobieniem</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">Pokaż Omi na pulpicie</string>
+    <string name="omi_badge_style">Wskaźnik powiadomień</string>
+    <string name="omi_badge_balloon">Dymek z liczbą</string>
+    <string name="omi_badge_dot">Kropka</string>
+    <string name="omi_badge_none">Brak</string>
     <string name="menu_exit_edit">Wyjdź z edycji</string>
     <string name="menu_edit_widgets">Edytuj widżety</string>
     <string name="menu_desktop">Pulpit</string>

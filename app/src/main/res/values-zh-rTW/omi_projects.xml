@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · 專案與代理</string>
+    <string name="omi_configure_herdr">設定 Herdr</string>
+    <string name="omi_configure_herdr_summary">連接 Herdr 並管理電腦存取權限</string>
+    <string name="omi_no_hosts">沒有可用的 Herdr 主機</string>
+    <string name="omi_no_projects">未觀察到目前的專案</string>
+    <string name="omi_no_agents">未觀察到目前的代理</string>
+    <string name="omi_host_connected">已連線</string>
+    <string name="omi_host_offline">離線</string>
+    <string name="omi_project_current">目前</string>
+    <string name="omi_project_stale">觀察資料已過期</string>
+    <string name="omi_project_offline">離線</string>
+    <string name="omi_activity_line">活動 · %1$s</string>
+    <string name="omi_last_message_line">最後一則訊息 · %1$s</string>
+    <string name="omi_metadata_unavailable">無法使用</string>
+    <string name="omi_agent_accessibility">%1$s，%2$s</string>
+    <string name="omi_agent_working">正在工作</string>
+    <string name="omi_agent_blocked">需要處理</string>
+    <string name="omi_agent_done">已完成</string>
+    <string name="omi_agent_idle">閒置</string>
+    <string name="omi_agent_unknown">狀態不明</string>
+    <string name="omi_pending_deliveries">待處理的回覆</string>
+    <string name="omi_pending_accessibility">待處理的回覆 %1$s，%2$s</string>
+    <string name="omi_pending_delivery_line">回覆 %1$s · %2$s</string>
+    <string name="omi_delivery_draft">草稿</string>
+    <string name="omi_delivery_queued">已排入佇列 · 尚未確認</string>
+    <string name="omi_delivery_claimed">已接手 · 尚未完成</string>
+    <string name="omi_delivery_ambiguous">狀態不確定 · 請檢查回執</string>
+    <string name="omi_delivery_unconfirmed">尚未確認 · 請檢查回執</string>
+</resources>

@@ -15,6 +15,12 @@
     <string name="menu_delete">Silmek</string>
     <string name="menu_desktops">Masaüstü bilgisayarlar</string>
     <string name="menu_personalize">Kişiselleştir</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">Masaüstünde Omi\'yi göster</string>
+    <string name="omi_badge_style">Bildirim göstergesi</string>
+    <string name="omi_badge_balloon">Sayı içeren bildirim balonu</string>
+    <string name="omi_badge_dot">Nokta</string>
+    <string name="omi_badge_none">Yok</string>
     <string name="menu_exit_edit">Düzenlemeden çık</string>
     <string name="menu_edit_widgets">Widget\'ları düzenle</string>
     <string name="menu_desktop">Masaüstü</string>

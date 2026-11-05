@@ -1,0 +1,11 @@
+<resources>
+    <string name="omi_jobs_title">o3 job notifications</string>
+    <string name="omi_jobs_attention">Needs attention</string>
+    <string name="omi_jobs_finished">Finished</string>
+    <string name="omi_jobs_activity">Work status</string>
+    <string name="omi_jobs_empty">No o3 job notifications.</string>
+    <string name="omi_jobs_open">Open o3</string>
+    <string name="omi_jobs_access">Enable o3 notifications</string>
+    <string name="omi_jobs_disclosure">Android grants access to notifications. Ohm filters them to use only o3 job notifications and group them here. Their text stays on this phone, is kept only while notifications are active, and is not sent to Link or a server. You can revoke access in Android Settings.</string>
+    <string name="omi_jobs_app_missing">o3 is not installed or could not be opened.</string>
+</resources>

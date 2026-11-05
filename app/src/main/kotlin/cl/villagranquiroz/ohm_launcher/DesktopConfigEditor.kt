@@ -208,6 +208,44 @@ object DesktopConfigEditor {
         return root.toString(2)
     }
 
+    /** Add a packaged OWL tile without replacing or overlapping existing desktop widgets. */
+    fun appendOwlWidget(source: String, desktopIndex: Int, id: String, noSpaceMessage: String): String {
+        OwlWidgetCatalog.assetPath(id)
+        return appendOwlWidget(source, desktopIndex, OwlWidgetStore.Entry(id, id,
+            if (id == "clock") 10 to 3 else 8 to 2, 6 to 2), noSpaceMessage)
+    }
+
+    /** Imported and bundled sources use the dimensions declared by their compiled program. */
+    internal fun appendOwlWidget(source: String, desktopIndex: Int, entry: OwlWidgetStore.Entry, noSpaceMessage: String): String {
+        require(entry.id in OwlWidgetCatalog.ids || OwlWidgetStore.validId(entry.id)) { "Identificador OWL inválido" }
+        val root = JSONObject(source)
+        val widgets = widgetsAt(root, desktopIndex)
+        val desktop = DesktopConfig.parse(root.getJSONArray("desktops").getJSONObject(desktopIndex), desktopIndex)
+        val columns = desktop.gridColumns
+        val rows = desktop.gridRows
+        val minWidth = entry.minSize.first.coerceAtLeast(1)
+        val minHeight = entry.minSize.second.coerceAtLeast(1)
+        check(columns >= minWidth && rows >= minHeight) { noSpaceMessage }
+        val width = (entry.size?.first ?: minWidth).coerceAtLeast(minWidth).coerceAtMost(columns)
+        val height = (entry.size?.second ?: minHeight).coerceAtLeast(minHeight).coerceAtMost(rows)
+        val occupied = Array(rows) { BooleanArray(columns) }
+        for (widget in desktop.widgets) {
+            val left = widget.x.coerceIn(0, columns - 1)
+            val top = widget.y.coerceIn(0, rows - 1)
+            val right = (left.toLong() + widget.width).coerceAtMost(columns.toLong()).toInt()
+            val bottom = (top.toLong() + widget.height).coerceAtMost(rows.toLong()).toInt()
+            for (y in top until bottom) for (x in left until right) occupied[y][x] = true
+        }
+        val position = (0..rows - height).asSequence().flatMap { y ->
+            (0..columns - width).asSequence().map { x -> x to y }
+        }.firstOrNull { (x, y) ->
+            (y until y + height).all { row -> (x until x + width).none { column -> occupied[row][column] } }
+        } ?: error(noSpaceMessage)
+        widgets.put(JSONObject().put("type", "owl_widget").put("widgetId", entry.id)
+            .put("x", position.first).put("y", position.second).put("w", width).put("h", height))
+        return root.toString(2)
+    }
+
     fun removeWidget(source: String, desktopIndex: Int, widgetIndex: Int): String {
         val root = JSONObject(source)
         val widgets = widgetsAt(root, desktopIndex)

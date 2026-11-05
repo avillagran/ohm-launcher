@@ -163,7 +163,7 @@ class OmarchyPeerClientTest {
             assertEquals(bytes.toList(), file?.readBytes()?.toList())
             assertTrue(file?.extension == "png")
         } finally {
-            directory.deleteRecursively()
+            directory.deleteTreeNoFollow()
         }
     }
 

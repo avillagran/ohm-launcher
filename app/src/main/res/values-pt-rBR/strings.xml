@@ -15,6 +15,12 @@
     <string name="menu_delete">Excluir</string>
     <string name="menu_desktops">Áreas de trabalho</string>
     <string name="menu_personalize">Personalizar</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">Mostrar Omi na área de trabalho</string>
+    <string name="omi_badge_style">Indicador de notificações</string>
+    <string name="omi_badge_balloon">Balão com contagem</string>
+    <string name="omi_badge_dot">Ponto</string>
+    <string name="omi_badge_none">Nenhum</string>
     <string name="menu_exit_edit">Sair da edição</string>
     <string name="menu_edit_widgets">Editar widgets</string>
     <string name="menu_desktop">Área de trabalho</string>

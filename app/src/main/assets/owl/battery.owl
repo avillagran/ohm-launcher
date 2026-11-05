@@ -1,0 +1,16 @@
+// Adapted from Omalauncher widgets/examples/40-battery.owl, Simon Schubert and contributors.
+// MIT; revision 73d981290037819870743f8b1be3fbc4604cc031. License: licenses/omalauncher-MIT.txt.
+// Ohm supplies live Android battery data and a localized label; spring animation is removed.
+widget "battery" {
+  size: 3x2
+  minSize: 3x2
+  source bat = android.battery every 60s
+  let low = bat.level < 20
+  Row {
+    gap: 12
+    if bat.level != null {
+      Ring { value: bat.level; max: 100; size: 48; thickness: 5; color: low ? red : green }
+    }
+    Text { text: bat.label; fontSize: 16; color: low ? red : green; maxLines: 2; weight: 1 }
+  }
+}

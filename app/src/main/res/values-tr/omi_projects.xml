@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · projeler ve aracılar</string>
+    <string name="omi_configure_herdr">Herdr yapılandır</string>
+    <string name="omi_configure_herdr_summary">Herdr bağlantısını ve PC erişimini yönet</string>
+    <string name="omi_no_hosts">Kullanılabilir Herdr ana bilgisayarı yok</string>
+    <string name="omi_no_projects">Güncel bir proje gözlemlenmedi</string>
+    <string name="omi_no_agents">Güncel bir aracı gözlemlenmedi</string>
+    <string name="omi_host_connected">Bağlı</string>
+    <string name="omi_host_offline">Çevrimdışı</string>
+    <string name="omi_project_current">Güncel</string>
+    <string name="omi_project_stale">Eski gözlem</string>
+    <string name="omi_project_offline">Çevrimdışı</string>
+    <string name="omi_activity_line">Etkinlik · %1$s</string>
+    <string name="omi_last_message_line">Son mesaj · %1$s</string>
+    <string name="omi_metadata_unavailable">Kullanılamıyor</string>
+    <string name="omi_agent_accessibility">%1$s, %2$s</string>
+    <string name="omi_agent_working">Çalışıyor</string>
+    <string name="omi_agent_blocked">İlgilenilmesi gerekiyor</string>
+    <string name="omi_agent_done">Tamamlandı</string>
+    <string name="omi_agent_idle">Boşta</string>
+    <string name="omi_agent_unknown">Bilinmeyen durum</string>
+    <string name="omi_pending_deliveries">Bekleyen yanıtlar</string>
+    <string name="omi_pending_accessibility">Bekleyen yanıt %1$s, %2$s</string>
+    <string name="omi_pending_delivery_line">Yanıt %1$s · %2$s</string>
+    <string name="omi_delivery_draft">Taslak</string>
+    <string name="omi_delivery_queued">Sırada · teyit edilmedi</string>
+    <string name="omi_delivery_claimed">Üstlenildi · henüz sonuçlanmadı</string>
+    <string name="omi_delivery_ambiguous">Belirsiz · teslim alındı belgesini inceleyin</string>
+    <string name="omi_delivery_unconfirmed">Teyit edilmedi · teslim alındı belgesini inceleyin</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="menu_owl_widgets">OWL · Omalauncher</string>
+    <string name="owl_clock">Klok</string>
+    <string name="owl_battery">Batterij</string>
+    <string name="owl_widget_unavailable">OWL-widget niet beschikbaar</string>
+    <string name="owl_no_space">Geen vrije ruimte. Verplaats of verwijder eerst een andere widget.</string>
+</resources>

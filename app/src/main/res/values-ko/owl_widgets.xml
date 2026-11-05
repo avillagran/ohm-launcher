@@ -1,0 +1,7 @@
+<resources>
+    <string name="menu_owl_widgets">OWL · Omalauncher</string>
+    <string name="owl_clock">시계</string>
+    <string name="owl_battery">배터리</string>
+    <string name="owl_widget_unavailable">OWL 위젯을 사용할 수 없음</string>
+    <string name="owl_no_space">빈 공간이 없습니다. 먼저 다른 위젯을 이동하거나 삭제하세요.</string>
+</resources>

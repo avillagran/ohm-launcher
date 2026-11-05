@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · проєкти й агенти</string>
+    <string name="omi_configure_herdr">Налаштувати Herdr</string>
+    <string name="omi_configure_herdr_summary">Підключити Herdr і керувати доступом до ПК</string>
+    <string name="omi_no_hosts">Вузли Herdr недоступні</string>
+    <string name="omi_no_projects">Поточних проєктів не виявлено</string>
+    <string name="omi_no_agents">Поточних агентів не виявлено</string>
+    <string name="omi_host_connected">Підключено</string>
+    <string name="omi_host_offline">Не в мережі</string>
+    <string name="omi_project_current">Поточний</string>
+    <string name="omi_project_stale">Застаріле спостереження</string>
+    <string name="omi_project_offline">Не в мережі</string>
+    <string name="omi_activity_line">Активність · %1$s</string>
+    <string name="omi_last_message_line">Останнє повідомлення · %1$s</string>
+    <string name="omi_metadata_unavailable">Недоступно</string>
+    <string name="omi_agent_accessibility">%1$s, %2$s</string>
+    <string name="omi_agent_working">Працює</string>
+    <string name="omi_agent_blocked">Потрібна увага</string>
+    <string name="omi_agent_done">Готово</string>
+    <string name="omi_agent_idle">Бездіяльний</string>
+    <string name="omi_agent_unknown">Невідомий стан</string>
+    <string name="omi_pending_deliveries">Очікувані відповіді</string>
+    <string name="omi_pending_accessibility">Очікувана відповідь %1$s, %2$s</string>
+    <string name="omi_pending_delivery_line">Відповідь %1$s · %2$s</string>
+    <string name="omi_delivery_draft">Чернетка</string>
+    <string name="omi_delivery_queued">У черзі · не підтверджено</string>
+    <string name="omi_delivery_claimed">Взято в роботу · ще не завершено</string>
+    <string name="omi_delivery_ambiguous">Невизначено · перевірте квитанцію доставки</string>
+    <string name="omi_delivery_unconfirmed">Не підтверджено · перевірте квитанцію доставки</string>
+</resources>

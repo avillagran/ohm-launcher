@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Herdr 설정</string>
+    <string name="herdr_config_description">로컬 표시 초안을 만들고 수정합니다. PC와 명시적으로 동기화할 때까지 이 기기에 보관됩니다.</string>
+    <string name="herdr_config_add">추가</string>
+    <string name="herdr_config_edit">선택 항목 편집</string>
+    <string name="herdr_config_delete">선택 항목 삭제</string>
+    <string name="herdr_config_save">초안 저장</string>
+    <string name="herdr_config_cancel">취소</string>
+    <string name="herdr_config_name">이름</string>
+    <string name="herdr_config_color">색상</string>
+    <string name="herdr_config_name_hint">표시 이름</string>
+    <string name="herdr_config_color_hint">색상(예: #RRGGBB)</string>
+    <string name="herdr_config_local_unsynced">로컬 초안 · 미동기화</string>
+    <string name="herdr_config_empty">로컬 초안이 없습니다.</string>
+    <string name="herdr_config_select_first">먼저 초안을 선택하세요.</string>
+    <string name="herdr_config_validation_error">이름을 확인하고 #RRGGBB 형식의 색상을 입력하세요. 저장된 초안은 변경되지 않았습니다.</string>
+    <string name="herdr_config_saved">이 기기에 초안을 저장했습니다.</string>
+    <string name="herdr_config_deleted">로컬 초안을 삭제했습니다.</string>
+</resources>

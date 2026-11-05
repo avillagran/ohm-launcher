@@ -78,7 +78,13 @@ class FluxThemePacketTest {
             val body = JSONObject(FluxWire.identity(id, "Ohm", playStore = play)).getJSONObject("body")
             val incoming = body.getJSONArray("incomingCapabilities")
             val outgoing = body.getJSONArray("outgoingCapabilities")
-            assertEquals(if (play) 0 else 6, incoming.length())
+            assertTrue((0 until incoming.length()).any { incoming.getString(it) == FluxHerdr.TYPE })
+            if (play) {
+                assertEquals(setOf(FluxHerdr.TYPE),
+                    (0 until incoming.length()).map(incoming::getString).toSet())
+                assertEquals(setOf(FluxHerdr.TYPE),
+                    (0 until outgoing.length()).map(outgoing::getString).toSet())
+            }
             assertEquals(!play, (0 until incoming.length()).any { incoming.getString(it) == FluxThemePacket.TYPE })
             assertFalse((0 until outgoing.length()).any { outgoing.getString(it) == FluxThemePacket.TYPE })
         }

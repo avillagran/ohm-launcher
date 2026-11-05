@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · proyek dan agen</string>
+    <string name="omi_configure_herdr">Atur Herdr</string>
+    <string name="omi_configure_herdr_summary">Hubungkan Herdr dan kelola akses PC</string>
+    <string name="omi_no_hosts">Tidak ada host Herdr yang tersedia</string>
+    <string name="omi_no_projects">Tidak ada proyek terkini yang teramati</string>
+    <string name="omi_no_agents">Tidak ada agen terkini yang teramati</string>
+    <string name="omi_host_connected">Terhubung</string>
+    <string name="omi_host_offline">Luring</string>
+    <string name="omi_project_current">Terkini</string>
+    <string name="omi_project_stale">Pengamatan sudah usang</string>
+    <string name="omi_project_offline">Luring</string>
+    <string name="omi_activity_line">Aktivitas · %1$s</string>
+    <string name="omi_last_message_line">Pesan terakhir · %1$s</string>
+    <string name="omi_metadata_unavailable">Tidak tersedia</string>
+    <string name="omi_agent_accessibility">%1$s, %2$s</string>
+    <string name="omi_agent_working">Sedang bekerja</string>
+    <string name="omi_agent_blocked">Perlu perhatian</string>
+    <string name="omi_agent_done">Selesai</string>
+    <string name="omi_agent_idle">Diam</string>
+    <string name="omi_agent_unknown">Status tidak diketahui</string>
+    <string name="omi_pending_deliveries">Balasan tertunda</string>
+    <string name="omi_pending_accessibility">Balasan tertunda %1$s, %2$s</string>
+    <string name="omi_pending_delivery_line">Balasan %1$s · %2$s</string>
+    <string name="omi_delivery_draft">Draf</string>
+    <string name="omi_delivery_queued">Masuk antrean · belum dikonfirmasi</string>
+    <string name="omi_delivery_claimed">Diambil alih · belum diselesaikan</string>
+    <string name="omi_delivery_ambiguous">Belum pasti · periksa bukti penerimaan</string>
+    <string name="omi_delivery_unconfirmed">Belum dikonfirmasi · periksa bukti penerimaan</string>
+</resources>

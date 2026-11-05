@@ -100,17 +100,29 @@ class FluxDesktopActionsTest {
     private val actions = FluxDesktopActions({ paired }) { type, body -> sent.add(type to body) }
 
     @Test fun sendsOnlyAdvertisedOutboundPacketTypes() {
-        val identity = JSONObject(FluxWire.identity("1234567890abcdef1234567890abcdef", "Ohm")).getJSONObject("body")
+        val identity = JSONObject(FluxWire.identity("1234567890abcdef1234567890abcdef", "Ohm", playStore = false)).getJSONObject("body")
         val outgoing = identity.getJSONArray("outgoingCapabilities")
-        assertEquals(setOf(FluxWire.SHARE, FluxWire.PING, FluxWire.CLIPBOARD, FluxWire.BATTERY, FluxWire.NOTIFICATION, FluxWire.SCREEN, FluxWire.MPRIS_REQUEST, FluxWire.TUNNEL, FluxWire.REMOTE_INPUT_REQUEST, FluxWire.INPUT_APPROVAL, FluxWire.OMARCHY_THEME_SELECT, FluxWallpaper.TYPE),
+        assertEquals(setOf(FluxHerdr.TYPE, FluxWire.SHARE, FluxWire.PING, FluxWire.CLIPBOARD, FluxWire.BATTERY, FluxWire.NOTIFICATION, FluxWire.SCREEN, FluxWire.MPRIS_REQUEST, FluxWire.TUNNEL, FluxWire.REMOTE_INPUT_REQUEST, FluxWire.INPUT_APPROVAL, FluxWire.OMARCHY_THEME_SELECT, FluxWallpaper.TYPE),
             (0 until outgoing.length()).map(outgoing::getString).toSet())
         val incoming = identity.getJSONArray("incomingCapabilities")
-        assertEquals(6, incoming.length())
-        assertEquals(FluxWire.MPRIS, incoming.getString(0))
-        assertEquals(FluxWire.SHARE, incoming.getString(1))
-        assertEquals(FluxWire.REMOTE_INPUT_STATE, incoming.getString(2))
-        assertEquals(FluxWire.OMARCHY_THEME, incoming.getString(3))
-        assertEquals(FluxWire.OMARCHY_THEME_SELECTED, incoming.getString(4))
+        assertEquals(setOf(FluxHerdr.TYPE, FluxWire.MPRIS, FluxWire.SHARE, FluxWire.CLIPBOARD,
+            FluxWire.NOTIFICATION, "kdeconnect.findmyphone.request", FluxWire.REMOTE_INPUT_STATE,
+            FluxWire.OMARCHY_THEME, FluxWire.OMARCHY_THEME_SELECTED, FluxWallpaper.TYPE),
+            (0 until incoming.length()).map(incoming::getString).toSet())
+    }
+
+    @Test fun defaultIdentityUsesTheBuiltDistributionPolicyWithoutAdditionalCapabilities() {
+        val id = "1234567890abcdef1234567890abcdef"
+        val actual = JSONObject(FluxWire.identity(id, "Ohm")).getJSONObject("body")
+        val expected = JSONObject(FluxWire.identity(id, "Ohm", playStore = BuildConfig.PLAY_STORE_DISTRIBUTION))
+            .getJSONObject("body")
+        for (key in listOf("incomingCapabilities", "outgoingCapabilities")) {
+            assertEquals(expected.getJSONArray(key).toString(), actual.getJSONArray(key).toString())
+            if (BuildConfig.PLAY_STORE_DISTRIBUTION) {
+                val array = actual.getJSONArray(key)
+                assertEquals(setOf(FluxHerdr.TYPE), (0 until array.length()).map(array::getString).toSet())
+            }
+        }
     }
 
     @Test fun sendsPingWithOptionalBoundedMessage() {

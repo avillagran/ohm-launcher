@@ -41,7 +41,7 @@ class OmarchyHttpLinkTest {
             assertNull(recreated.result)
             assertFalse(recreated.finish(attempt, OmarchyHttpResult.CONNECTED))
             assertTrue(recreated.finish(newAttempt, OmarchyHttpResult.CONNECTED))
-        } finally { directory.deleteRecursively() }
+        } finally { directory.deleteTreeNoFollow() }
     }
 
     @Test
@@ -207,7 +207,7 @@ class OmarchyHttpLinkTest {
             assertEquals(next, recreated.omarchyPeer)
             assertFalse(recreated.omarchyClipboardSyncEnabled)
             assertEquals(1.1, recreated.textScale, 0.0)
-        } finally { directory.deleteRecursively() }
+        } finally { directory.deleteTreeNoFollow() }
     }
 
     private fun withReply(code: Int, body: String, call: (OmarchyPeer, AtomicReference<String>) -> Unit) {

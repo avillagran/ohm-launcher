@@ -1,0 +1,28 @@
+<resources>
+    <string name="quake_phone_shell">صدفة الهاتف</string>
+    <string name="quake_hosts_title">Herdr / المضيفون</string>
+    <string name="quake_hosts_description">كتالوجات Link وبيئات تشغيل الهاتف واتصالات SSH المباشرة منفصلة. معاينة الطرفية لا تمنح إذنًا بالكتابة إلى وكيل.</string>
+    <string name="quake_link_connect">الاتصال بـ Omarchy Link</string>
+    <string name="quake_local_herdr">فتح Herdr على هذا الهاتف</string>
+    <string name="quake_direct_description">الإصدار الكامل: اتصل مباشرة عبر SSH عندما لا يتوفر Link. تحقق من مفتاح المضيف في الطرفية. تبقى بيانات الدخول في عميل SSH ولا تُحفظ في قائمة المضيفين هذه.</string>
+    <string name="quake_play_boundary">يحتفظ إصدار Play بوصول القراءة الموثّق عبر Link. لا يتضمن Herdr المحلي أو أدوات SSH المباشرة. لم يُفعّل التحكم التفاعلي عبر Link بعد.</string>
+    <string name="quake_host_name">اسم المضيف</string>
+    <string name="quake_host_address">عنوان المضيف أو اسم DNS</string>
+    <string name="quake_host_user">مستخدم SSH</string>
+    <string name="quake_host_port">منفذ SSH</string>
+    <string name="quake_host_herdr">فتح Herdr على المضيف بدلاً من صدفته</string>
+    <string name="quake_save_host">حفظ المضيف (بلا اتصال)</string>
+    <string name="quake_host_delete">إزالة المضيف</string>
+    <string name="quake_host_invalid">تحقق من المضيف والمستخدم والمنفذ. لم يتغير المضيفون المحفوظون.</string>
+    <string name="quake_host_store_failed">تعذرت قراءة المضيفين أو حفظهم. تم الاحتفاظ بالبيانات الموجودة.</string>
+    <string name="quake_terminal_failed">تعذر بدء الطرفية. قد تكون بيئة التشغيل المرفقة غير متاحة على هذا الجهاز. لم تُفتح صدفة بديلة.</string>
+    <string name="quake_terminal_busy">اقطع اتصال طرفية Herdr/SSH الحالية قبل اختيار هدف آخر.</string>
+    <string name="quake_terminal_disconnect">قطع الاتصال / العودة إلى المضيفين</string>
+    <string name="quake_terminal_confirm">فتح طرفية تفاعلية مستقلة لهذا الهدف؟ لا تتصل بوكيل Omi مختار. يفتح Herdr مساحة العمل الافتراضية وقد يبدأ خادمه الخاص. لا يجري الاستيلاء على الجلسات الموجودة.</string>
+    <string name="quake_terminal_open">فتح الطرفية</string>
+    <string name="quake_disconnect_confirm">إغلاق عميل الطرفية هذا؟ تبقى صدفة الهاتف منفصلة. لن يُرسل أمر لإيقاف خادم Herdr أو إغلاق الوكيل.</string>
+    <string name="quake_host_endpoint">%1$s@%2$s:%3$d · %4$s</string>
+    <string name="quake_host_shell_mode">صدفة SSH</string>
+    <string name="quake_host_herdr_mode">Herdr عبر SSH</string>
+    <string name="quake_edit_drafts">تحرير مسودات Herdr المحلية</string>
+</resources>

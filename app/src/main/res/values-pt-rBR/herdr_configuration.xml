@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Configuração do Herdr</string>
+    <string name="herdr_config_description">Crie e edite rascunhos locais de exibição. Eles ficam neste dispositivo até você sincronizá-los explicitamente com seu PC.</string>
+    <string name="herdr_config_add">Adicionar</string>
+    <string name="herdr_config_edit">Editar selecionado</string>
+    <string name="herdr_config_delete">Excluir selecionado</string>
+    <string name="herdr_config_save">Salvar rascunho</string>
+    <string name="herdr_config_cancel">Cancelar</string>
+    <string name="herdr_config_name">Nome</string>
+    <string name="herdr_config_color">Cor</string>
+    <string name="herdr_config_name_hint">Nome de exibição</string>
+    <string name="herdr_config_color_hint">Cor, por exemplo #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Rascunho local · Não sincronizado</string>
+    <string name="herdr_config_empty">Ainda não há rascunhos locais.</string>
+    <string name="herdr_config_select_first">Selecione um rascunho primeiro.</string>
+    <string name="herdr_config_validation_error">Confira o nome e informe uma cor no formato #RRGGBB. Seus rascunhos salvos não foram alterados.</string>
+    <string name="herdr_config_saved">Rascunho salvo neste dispositivo.</string>
+    <string name="herdr_config_deleted">Rascunho local excluído.</string>
+</resources>

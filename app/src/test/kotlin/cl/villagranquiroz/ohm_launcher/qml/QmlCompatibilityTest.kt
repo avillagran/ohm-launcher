@@ -9,7 +9,9 @@ import org.junit.Test
 class QmlCompatibilityTest {
     private val nativeRoot = generateSequence(File(requireNotNull(System.getProperty("user.dir"))).absoluteFile) { it.parentFile }
         .first { it.resolve("settings.gradle.kts").isFile }
-    private val flutterRoot = requireNotNull(nativeRoot.parentFile).resolve("ohm-launcher-flutter")
+    // Copies of the QML files from the retired ohm-launcher-flutter project, kept with the tests so they no
+    // longer depend on a sibling checkout.
+    private val flutterRoot = nativeRoot.resolve("app/src/test/resources/qml-reference")
 
     @Test
     fun parsesEveryFlutterQmlFixture() {
@@ -33,7 +35,7 @@ class QmlCompatibilityTest {
             "omarchy-link/examples/minimal/Panel.qml",
         ).map(flutterRoot::resolve)
 
-        assertTrue("Flutter reference checkout is missing", flutterRoot.isDirectory)
+        assertTrue("QML reference fixtures are missing", flutterRoot.isDirectory)
         assertTrue("A manifest-referenced QML file is missing", pluginFiles.all(File::isFile))
         assertQmlFilesParse(pluginFiles)
     }

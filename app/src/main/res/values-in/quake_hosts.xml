@@ -1,0 +1,28 @@
+<resources>
+    <string name="quake_phone_shell">Shell telepon</string>
+    <string name="quake_hosts_title">Herdr / Host</string>
+    <string name="quake_hosts_description">Katalog Link, runtime telepon, dan koneksi SSH langsung terpisah. Pratinjau terminal tidak memberikan izin mengetik ke agen.</string>
+    <string name="quake_link_connect">Hubungkan ke Omarchy Link</string>
+    <string name="quake_local_herdr">Buka Herdr di telepon ini</string>
+    <string name="quake_direct_description">Edisi lengkap: hubungkan langsung melalui SSH saat Link tidak tersedia. Verifikasi kunci host di terminal. Kredensial tetap di klien SSH; tidak disimpan dalam daftar host ini.</string>
+    <string name="quake_play_boundary">Play mempertahankan akses baca Link terautentikasi. Herdr lokal dan alat SSH langsung tidak disertakan. Kontrol Link interaktif belum diaktifkan.</string>
+    <string name="quake_host_name">Label host</string>
+    <string name="quake_host_address">Alamat host atau nama DNS</string>
+    <string name="quake_host_user">Pengguna SSH</string>
+    <string name="quake_host_port">Port SSH</string>
+    <string name="quake_host_herdr">Buka Herdr pada host, bukan shell-nya</string>
+    <string name="quake_save_host">Simpan host (tanpa koneksi)</string>
+    <string name="quake_host_delete">Hapus host</string>
+    <string name="quake_host_invalid">Periksa host, pengguna, dan port. Host tersimpan tidak berubah.</string>
+    <string name="quake_host_store_failed">Host tersimpan tidak dapat dibaca atau disimpan. Data yang ada dipertahankan.</string>
+    <string name="quake_terminal_failed">Terminal tidak dapat dimulai. Runtime bawaan mungkin tidak tersedia di perangkat ini. Tidak ada shell pengganti yang dibuka.</string>
+    <string name="quake_terminal_busy">Putuskan terminal Herdr/SSH saat ini sebelum memilih target lain.</string>
+    <string name="quake_terminal_disconnect">Putuskan / Kembali ke host</string>
+    <string name="quake_terminal_confirm">Buka terminal interaktif terpisah untuk target ini? Ini tidak melekat ke agen Omi yang dipilih. Herdr membuka ruang kerja bawaan dan mungkin memulai server sendiri. Sesi yang ada tidak diambil alih.</string>
+    <string name="quake_terminal_open">Buka terminal</string>
+    <string name="quake_disconnect_confirm">Tutup klien terminal ini? Shell telepon tetap terpisah. Tidak ada perintah untuk menghentikan server Herdr atau menutup agen yang akan dikirim.</string>
+    <string name="quake_host_endpoint">%1$s@%2$s:%3$d · %4$s</string>
+    <string name="quake_host_shell_mode">Shell SSH</string>
+    <string name="quake_host_herdr_mode">Herdr melalui SSH</string>
+    <string name="quake_edit_drafts">Edit draf Herdr lokal</string>
+</resources>

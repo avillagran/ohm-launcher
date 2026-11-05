@@ -136,7 +136,7 @@ class FluxIncomingFileTest {
             assertFalse(desktopWorker.isAlive)
             assertNull(desktopError.get()?.toString(), desktopError.get())
             staged.delete()
-        } finally { receiver.revoke(); desktopWorker.join(3000); directory.deleteRecursively() }
+        } finally { receiver.revoke(); desktopWorker.join(3000); directory.deleteTreeNoFollow() }
     }
 
     @Test fun tunnelWrongDesktopPinCannotStageBytes() {
@@ -166,7 +166,7 @@ class FluxIncomingFileTest {
                 receiver.accept(receiver.offer(FluxIncomingFile("safe.txt", 3, tunnel = "d".repeat(24))))
             }
             assertTrue(directory.listFiles().orEmpty().isEmpty())
-        } finally { receiver.revoke(); worker.join(3000); directory.deleteRecursively() }
+        } finally { receiver.revoke(); worker.join(3000); directory.deleteTreeNoFollow() }
     }
 
     @Test fun tunnelRevokeClosesWaitingListenerWithoutBlockingCallerOrAnotherDeadline() {
@@ -264,7 +264,7 @@ class FluxIncomingFileTest {
             releaseClose.countDown()
             first.revoke(); second.revoke()
             firstWorker.join(2000); secondWorker.join(2000)
-            directory.deleteRecursively()
+            directory.deleteTreeNoFollow()
         }
     }
 
@@ -294,7 +294,7 @@ class FluxIncomingFileTest {
             now = TimeUnit.SECONDS.toNanos(21)
             assertThrows(IllegalStateException::class.java) { receiver.accept(token) }
             assertEquals(0, calls)
-        } finally { receiver.revoke(); directory.deleteRecursively() }
+        } finally { receiver.revoke(); directory.deleteTreeNoFollow() }
     }
 
     @Test fun expiredUnacceptedOfferDoesNotRevokeItsLiveControlSession() {
@@ -312,7 +312,7 @@ class FluxIncomingFileTest {
             assertThrows(IllegalStateException::class.java) { receiver.accept(old) }
             val next = receiver.offer(file)
             assertNotEquals(old, next)
-        } finally { receiver.revoke(); directory.deleteRecursively() }
+        } finally { receiver.revoke(); directory.deleteTreeNoFollow() }
     }
 
     @Test fun blockedCloseCannotDelayAnotherReceiversDeadlineOrRevocation() {
@@ -364,7 +364,7 @@ class FluxIncomingFileTest {
             releaseClose.countDown()
             first.revoke(); second.revoke()
             workers.forEach { it.join(2000) }
-            firstDirectory.deleteRecursively(); secondDirectory.deleteRecursively()
+            firstDirectory.deleteTreeNoFollow(); secondDirectory.deleteTreeNoFollow()
         }
     }
 
@@ -444,7 +444,7 @@ class FluxIncomingFileTest {
             release.countDown()
             receivers.forEach { it.revoke() }
             workers.forEach { it.join(2000) }
-            directory.deleteRecursively()
+            directory.deleteTreeNoFollow()
         }
     }
 
@@ -485,7 +485,7 @@ class FluxIncomingFileTest {
         } finally {
             release.countDown()
             receiver.revoke()
-            directory.deleteRecursively()
+            directory.deleteTreeNoFollow()
         }
     }
 
@@ -525,7 +525,7 @@ class FluxIncomingFileTest {
             releaseClose.countDown()
             receiver.revoke()
             worker.join(2000)
-            directory.deleteRecursively()
+            directory.deleteTreeNoFollow()
         }
     }
 
@@ -564,7 +564,7 @@ class FluxIncomingFileTest {
         } finally {
             release.countDown()
             receiver.revoke()
-            directory.deleteRecursively()
+            directory.deleteTreeNoFollow()
         }
     }
 
@@ -588,7 +588,7 @@ class FluxIncomingFileTest {
             receiver.revoke()
             assertThrows(IllegalStateException::class.java) { receiver.accept(revoked) }
             assertEquals(0, calls)
-        } finally { receiver.revoke(); directory.deleteRecursively() }
+        } finally { receiver.revoke(); directory.deleteTreeNoFollow() }
     }
 
     @Test fun revokeClosesSocketWhileConnectBlocked() {
@@ -617,7 +617,7 @@ class FluxIncomingFileTest {
             assertFalse(worker.isAlive)
             assertNotNull(result.get())
             assertTrue(closed.count == 0L)
-        } finally { receiver.revoke(); directory.deleteRecursively() }
+        } finally { receiver.revoke(); directory.deleteTreeNoFollow() }
     }
 
     /** Real mutual TLS on loopback; never mocks the peer certificate or decrypted stream. */
@@ -666,7 +666,7 @@ class FluxIncomingFileTest {
                 release.countDown()
                 receiver.revoke()
                 listener.close()
-                directory.deleteRecursively()
+                directory.deleteTreeNoFollow()
             }
         }
     }

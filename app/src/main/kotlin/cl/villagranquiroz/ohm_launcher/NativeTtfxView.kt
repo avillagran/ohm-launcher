@@ -1,16 +1,23 @@
 package cl.villagranquiroz.ohm_launcher
 
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Build
+import android.os.PowerManager
 import android.util.AttributeSet
 import android.view.View
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -53,9 +60,20 @@ internal object TtfxEffectOptions {
 }
 
 internal object TtfxFrameRatePolicy {
+    /** Upper bound for parsed and drawn frames per second, whatever the engine emits. */
+    const val MAX_DISPLAY_FPS = 20
+
     fun frameRate(isOmarchy: Boolean, speed: Double): Int =
         if (isOmarchy) (15 * speed).toInt().coerceIn(5, 30)
         else (30 * speed).toInt().coerceIn(30, 120)
+
+    /**
+     * TTFX effects advance per engine frame, so the engine keeps its rate (same
+     * animation length) and the view decimates: only the newest frame is decoded and
+     * drawn at most [MAX_DISPLAY_FPS] times per second.
+     */
+    fun displayIntervalMillis(engineFps: Int): Long =
+        1000L / engineFps.coerceIn(1, MAX_DISPLAY_FPS)
 }
 
 internal object TtfxTextRasterizer {
@@ -168,14 +186,31 @@ internal fun drainTtfxErrors(input: java.io.InputStream) {
 class NativeTtfxView @JvmOverloads constructor(
     context: Context,
     attributes: AttributeSet? = null,
+    private val launchProcess: (List<String>, File) -> Process = { command, directory ->
+        ProcessBuilder(command).directory(directory).redirectErrorStream(false).start()
+    },
 ) : View(context, attributes) {
-    private val executor = Executors.newSingleThreadExecutor()
+    private var executor = Executors.newSingleThreadExecutor()
+    private var displayExecutor = newDisplayExecutor()
     private val generation = AtomicInteger()
+    private val processLock = Any()
+    private var released = false
+    private var manualRenderActive = false
+    private var screenReceiverRegistered = false
+    private var screenInteractive = true
+    @Volatile private var rendering = false
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            screenInteractive = intent?.action == Intent.ACTION_SCREEN_ON
+            updateRendering()
+        }
+    }
     private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.MONOSPACE
         textAlign = Paint.Align.LEFT
     }
     private val blockPaint = Paint()
+    private val tintHsv = FloatArray(3)
     @Volatile private var process: Process? = null
     @Volatile private var frame: TtfxFrame? = null
     @Volatile private var error: String? = null
@@ -200,12 +235,12 @@ class NativeTtfxView @JvmOverloads constructor(
             value.resolution,
             value.speed,
         )
-        if (value.audio && isAttachedToWindow) audioController.start() else audioController.stop()
-        if (mustRestart) restart() else invalidate()
+        updateRendering(restartIfActive = mustRestart)
+        if (!mustRestart) invalidate()
     }
 
     fun refreshAudioCapture() {
-        if (config.audio && isAttachedToWindow) audioController.start()
+        if (config.audio && rendering && isAttachedToWindow) audioController.start()
     }
 
     fun submitTheme(palette: OmarchyThemePalette?) {
@@ -218,7 +253,26 @@ class NativeTtfxView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (config.audio) audioController.start()
+        if (!released && executor.isShutdown) executor = Executors.newSingleThreadExecutor()
+        if (!released && displayExecutor.isShutdown) displayExecutor = newDisplayExecutor()
+        registerScreenReceiver()
+        updateRendering()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibilityLifecycleReady) updateRendering()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        // View constructors may dispatch this before subclass fields exist.
+        if (visibilityLifecycleReady) updateRendering()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (visibilityLifecycleReady) updateRendering()
     }
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
@@ -227,25 +281,79 @@ class NativeTtfxView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        rendering = false
+        generation.incrementAndGet()
+        stopProcess()
         audioController.stop()
-        release()
+        unregisterScreenReceiver()
+        executor.shutdownNow()
+        displayExecutor.shutdownNow()
         super.onDetachedFromWindow()
     }
 
     /** Detiene o reanuda el render sin cambiar la config (visibilidad del wallpaper). */
     fun setRenderActive(active: Boolean) {
-        if (active) restart()
-        else {
-            generation.incrementAndGet()
-            stopProcess()
-        }
+        manualRenderActive = active
+        if (active) registerScreenReceiver() else if (!isAttachedToWindow) unregisterScreenReceiver()
+        updateRendering()
     }
 
     /** Libera proceso y executor; obligatorio en vistas que nunca se adjuntan (wallpaper). */
     fun release() {
+        released = true
+        rendering = false
         generation.incrementAndGet()
         stopProcess()
+        audioController.stop()
+        unregisterScreenReceiver()
         executor.shutdownNow()
+        displayExecutor.shutdownNow()
+    }
+
+    private fun newDisplayExecutor(): ScheduledExecutorService =
+        Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "ttfx-display").apply { isDaemon = true } }
+
+    private val visibilityLifecycleReady = true
+
+    private fun registerScreenReceiver() {
+        if (released || screenReceiverRegistered) return
+        screenInteractive = context.getSystemService(PowerManager::class.java)?.isInteractive != false
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else {
+            // Both actions are protected system broadcasts; no app-private permission is needed.
+            @Suppress("DEPRECATION")
+            context.registerReceiver(screenReceiver, filter)
+        }
+        screenReceiverRegistered = true
+    }
+
+    private fun unregisterScreenReceiver() {
+        if (!screenReceiverRegistered) return
+        screenReceiverRegistered = false
+        context.unregisterReceiver(screenReceiver)
+    }
+
+    private fun updateRendering(restartIfActive: Boolean = false) {
+        val next = !released && config.enabled && screenInteractive &&
+            (manualRenderActive || (isAttachedToWindow && isShown && windowVisibility == VISIBLE))
+        val changed = next != rendering
+        rendering = next
+        // While the effect runs, cache it in a GPU layer: sibling animations (the
+        // seconds particle clock) then composite one texture instead of replaying
+        // thousands of glyph ops per vsync. Dropped when idle to free the memory.
+        val layer = if (next && !manualRenderActive) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
+        if (layerType != layer) setLayerType(layer, null)
+        if (next) {
+            if (changed || restartIfActive) restart()
+        } else if (changed || process != null) {
+            generation.incrementAndGet()
+            stopProcess()
+        }
+        if (next && config.audio && isAttachedToWindow) audioController.start() else audioController.stop()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -269,32 +377,56 @@ class NativeTtfxView @JvmOverloads constructor(
         glyphPaint.textSize = cellHeight * .88f
         val metrics = glyphPaint.fontMetrics
         val baselineOffset = (cellHeight - metrics.bottom - metrics.top) / 2f
-        current.cells.forEachIndexed { index, cell ->
-            val symbol = cell.symbol ?: return@forEachIndexed
-            val column = index % current.columns
-            val row = index / current.columns
-            // Snap every cell to integer pixel boundaries: fractional bounds
-            // antialias against each neighbor and make the pattern look like
-            // it was scaled with a smoothing filter.
-            val left = (column * cellWidth).roundToInt()
-            val top = (row * cellHeight).roundToInt()
-            val right = ((column + 1) * cellWidth).roundToInt()
-            val bottom = ((row + 1) * cellHeight).roundToInt()
-            val color = applyAudioTint(cell.color, column, current.columns)
-            if (symbol == "█" || symbol == "▓" || symbol == "░") {
-                blockPaint.color = color
-                blockPaint.alpha = when (symbol) {
-                    "▓" -> 190
-                    "░" -> 105
-                    else -> 255
+        val columns = current.columns
+        for (row in 0 until current.rows) {
+            val top = (row * cellHeight).roundToInt().toFloat()
+            val bottom = ((row + 1) * cellHeight).roundToInt().toFloat()
+            val rowStart = row * columns
+            var column = 0
+            while (column < columns) {
+                val symbol = current.symbolAt(rowStart + column)
+                if (symbol == null) {
+                    column++
+                    continue
                 }
-                canvas.drawRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(), blockPaint)
-            } else {
-                glyphPaint.color = color
-                canvas.drawText(symbol, left.toFloat(), top + baselineOffset, glyphPaint)
+                // Snap every cell to integer pixel boundaries: fractional bounds
+                // antialias against each neighbor and make the pattern look like
+                // it was scaled with a smoothing filter.
+                val left = (column * cellWidth).roundToInt().toFloat()
+                val color = applyAudioTint(current.colorAt(rowStart + column), column, columns)
+                val alpha = blockAlpha(symbol)
+                if (alpha >= 0) {
+                    // Snapped neighbors abut exactly, so one rect per run of equal
+                    // blocks paints the same pixels with far fewer draw operations.
+                    var runEnd = column + 1
+                    while (runEnd < columns) {
+                        val next = current.symbolAt(rowStart + runEnd)
+                        if (next == null || blockAlpha(next) != alpha ||
+                            applyAudioTint(current.colorAt(rowStart + runEnd), runEnd, columns) != color
+                        ) break
+                        runEnd++
+                    }
+                    blockPaint.color = color
+                    blockPaint.alpha = alpha
+                    val right = (runEnd * cellWidth).roundToInt().toFloat()
+                    canvas.drawRect(left, top, right, bottom, blockPaint)
+                    column = runEnd
+                } else {
+                    glyphPaint.color = color
+                    canvas.drawText(symbol, left, top + baselineOffset, glyphPaint)
+                    column++
+                }
             }
         }
         canvas.restore()
+    }
+
+    /** Alpha for the shaded block glyphs drawn as rects, or -1 for text glyphs. */
+    private fun blockAlpha(symbol: String): Int = when (symbol) {
+        "█" -> 255
+        "▓" -> 190
+        "░" -> 105
+        else -> -1
     }
 
     private fun applyAudioTint(source: Int, column: Int, columns: Int): Int {
@@ -307,7 +439,7 @@ class NativeTtfxView @JvmOverloads constructor(
         val response = (config.reactivity / 5f).coerceIn(0f, 1f)
         val amount = ((spectrum.volume * .35f + band * .65f) *
             (config.intensity / 10f) * (0.35f + response * .65f)).coerceIn(0f, 1f)
-        val hsv = FloatArray(3)
+        val hsv = tintHsv
         Color.colorToHSV(base, hsv)
         hsv[0] = (hsv[0] + amount * if (spectrum.beat) 24f else 10f) % 360f
         hsv[1] = (hsv[1] + amount * .2f).coerceIn(0f, 1f)
@@ -321,12 +453,13 @@ class NativeTtfxView @JvmOverloads constructor(
         frame = null
         error = null
         invalidate()
-        if (!config.enabled || width <= 0 || height <= 0 || executor.isShutdown) return
+        if (!rendering || width <= 0 || height <= 0 || executor.isShutdown) return
         executor.execute { renderLoop(token, config) }
     }
 
     private fun renderLoop(token: Int, snapshot: TtfxConfig) {
-        if (!TtfxRenderGeneration.isCurrent(token, generation.get())) return
+        if (!rendering || !TtfxRenderGeneration.isCurrent(token, generation.get())) return
+        var ownedChild: Process? = null
         try {
             val directory = File(context.filesDir, "ttfx-native").apply { mkdirs() }
             val binary = extractBinary(directory)
@@ -346,7 +479,7 @@ class NativeTtfxView @JvmOverloads constructor(
             val input = File(directory, "input.txt").apply { writeText("$inputText\n") }
             val fps = TtfxFrameRatePolicy.frameRate(isOmarchy, snapshot.speed)
             while (generation.get() == token && !Thread.currentThread().isInterrupted) {
-                if (!TtfxRenderGeneration.isCurrent(token, generation.get())) return
+                if (!rendering || !TtfxRenderGeneration.isCurrent(token, generation.get())) return
                 val effect = engineEffect(snapshot.effect)
                 val command = buildList {
                     add("/system/bin/linker64")
@@ -366,23 +499,37 @@ class NativeTtfxView @JvmOverloads constructor(
                     add(effect)
                     addAll(TtfxEffectOptions.forEffect(effect, snapshot.speed))
                 }
-                val child = ProcessBuilder(command)
-                    .directory(directory)
-                    .redirectErrorStream(false)
-                    .start()
-                process = child
+                val child = launchProcess(command, directory)
+                ownedChild = child
+                val admitted = synchronized(processLock) {
+                    if (rendering && TtfxRenderGeneration.isCurrent(token, generation.get())) {
+                        process = child
+                        true
+                    } else false
+                }
+                if (!admitted) {
+                    child.destroy()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && child.isAlive) child.destroyForcibly()
+                    return
+                }
                 val stderr = Thread { drainTtfxErrors(child.errorStream) }.apply { start() }
                 val reader = TtfxFrameReader(child.inputStream)
-                var previous: String? = null
-                while (generation.get() == token) {
-                    val raw = reader.next() ?: break
-                    if (raw == previous) continue
-                    previous = raw
-                    val parsed = TtfxFrameParser.parse(raw)
-                    frame = parsed
-                    onNewFrame?.invoke()
-                    postInvalidateOnAnimation()
+                val display = TtfxFrameDecimator(token)
+                val ticker = displayExecutor.scheduleAtFixedRate(
+                    { display.flush() },
+                    0L,
+                    TtfxFrameRatePolicy.displayIntervalMillis(fps),
+                    TimeUnit.MILLISECONDS,
+                )
+                try {
+                    while (generation.get() == token) {
+                        display.offer(reader.next() ?: break)
+                    }
+                } finally {
+                    ticker.cancel(false)
                 }
+                // The engine deduplicates frames, so the final one is not repeated: show it now.
+                display.flush()
                 val exit = child.waitFor()
                 stderr.join(500)
                 if (generation.get() != token) return
@@ -395,7 +542,32 @@ class NativeTtfxView @JvmOverloads constructor(
                 postInvalidate()
             }
         } finally {
-            process = null
+            synchronized(processLock) { if (process === ownedChild) process = null }
+        }
+    }
+
+    /** Keeps only the newest engine frame and decodes it on the display tick. */
+    private inner class TtfxFrameDecimator(private val token: Int) {
+        private val latest = AtomicReference<String?>(null)
+        private var shown: String? = null
+
+        fun offer(raw: String) = latest.set(raw)
+
+        @Synchronized
+        fun flush() {
+            if (generation.get() != token) return
+            val raw = latest.getAndSet(null) ?: return
+            if (raw == shown) return
+            shown = raw
+            try {
+                frame = TtfxFrameParser.parse(raw)
+            } catch (throwable: Throwable) {
+                error = throwable.message ?: throwable.javaClass.simpleName
+                postInvalidate()
+                return
+            }
+            onNewFrame?.invoke()
+            postInvalidateOnAnimation()
         }
     }
 
@@ -419,8 +591,7 @@ class NativeTtfxView @JvmOverloads constructor(
     }
 
     private fun stopProcess() {
-        val child = process ?: return
-        process = null
+        val child = synchronized(processLock) { process.also { process = null } } ?: return
         child.destroy()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && child.isAlive) child.destroyForcibly()
     }

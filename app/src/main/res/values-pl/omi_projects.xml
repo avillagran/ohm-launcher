@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · projekty i agenci</string>
+    <string name="omi_configure_herdr">Skonfiguruj Herdr</string>
+    <string name="omi_configure_herdr_summary">Połącz Herdr i zarządzaj dostępem do komputera</string>
+    <string name="omi_no_hosts">Brak dostępnych hostów Herdr</string>
+    <string name="omi_no_projects">Nie zaobserwowano bieżących projektów</string>
+    <string name="omi_no_agents">Nie zaobserwowano bieżących agentów</string>
+    <string name="omi_host_connected">Połączono</string>
+    <string name="omi_host_offline">Offline</string>
+    <string name="omi_project_current">Bieżący</string>
+    <string name="omi_project_stale">Nieaktualna obserwacja</string>
+    <string name="omi_project_offline">Offline</string>
+    <string name="omi_activity_line">Aktywność · %1$s</string>
+    <string name="omi_last_message_line">Ostatnia wiadomość · %1$s</string>
+    <string name="omi_metadata_unavailable">Niedostępne</string>
+    <string name="omi_agent_accessibility">%1$s, %2$s</string>
+    <string name="omi_agent_working">W trakcie</string>
+    <string name="omi_agent_blocked">Wymaga uwagi</string>
+    <string name="omi_agent_done">Gotowe</string>
+    <string name="omi_agent_idle">Bezczynny</string>
+    <string name="omi_agent_unknown">Nieznany stan</string>
+    <string name="omi_pending_deliveries">Oczekujące odpowiedzi</string>
+    <string name="omi_pending_accessibility">Oczekująca odpowiedź %1$s, %2$s</string>
+    <string name="omi_pending_delivery_line">Odpowiedź %1$s · %2$s</string>
+    <string name="omi_delivery_draft">Wersja robocza</string>
+    <string name="omi_delivery_queued">W kolejce · niepotwierdzona</string>
+    <string name="omi_delivery_claimed">Przejęta · jeszcze nierozliczona</string>
+    <string name="omi_delivery_ambiguous">Niepewna · sprawdź potwierdzenie odbioru</string>
+    <string name="omi_delivery_unconfirmed">Niepotwierdzona · sprawdź potwierdzenie odbioru</string>
+</resources>

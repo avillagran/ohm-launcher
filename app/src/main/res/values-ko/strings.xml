@@ -15,6 +15,12 @@
     <string name="menu_delete">삭제</string>
     <string name="menu_desktops">데스크톱</string>
     <string name="menu_personalize">맞춤설정</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">데스크톱에 Omi 표시</string>
+    <string name="omi_badge_style">알림 배지</string>
+    <string name="omi_badge_balloon">숫자가 표시된 말풍선</string>
+    <string name="omi_badge_dot">점</string>
+    <string name="omi_badge_none">없음</string>
     <string name="menu_exit_edit">편집 종료</string>
     <string name="menu_edit_widgets">위젯 편집</string>
     <string name="menu_desktop">데스크톱</string>

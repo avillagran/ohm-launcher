@@ -1,0 +1,28 @@
+<resources>
+    <string name="quake_phone_shell">手機 Shell</string>
+    <string name="quake_hosts_title">Herdr / 主機</string>
+    <string name="quake_hosts_description">Link 目錄、手機執行環境與直接 SSH 連線各自獨立。終端機預覽不授予向代理程式輸入內容的權限。</string>
+    <string name="quake_link_connect">連線至 Omarchy Link</string>
+    <string name="quake_local_herdr">在此手機上開啟 Herdr</string>
+    <string name="quake_direct_description">完整版本：Link 無法使用時，可透過 SSH 直接連線。請在終端機中驗證主機金鑰。憑證保留在 SSH 用戶端中，不儲存至此主機清單。</string>
+    <string name="quake_play_boundary">Play 保留經過身分驗證的 Link 讀取存取。不包含本機 Herdr 與直接 SSH 工具。尚未啟用 Link 互動控制。</string>
+    <string name="quake_host_name">主機標籤</string>
+    <string name="quake_host_address">主機位址或 DNS 名稱</string>
+    <string name="quake_host_user">SSH 使用者</string>
+    <string name="quake_host_port">SSH 連接埠</string>
+    <string name="quake_host_herdr">在主機上開啟 Herdr，而非其 Shell</string>
+    <string name="quake_save_host">儲存主機（不連線）</string>
+    <string name="quake_host_delete">移除主機</string>
+    <string name="quake_host_invalid">請檢查主機、使用者與連接埠。已儲存的主機未變更。</string>
+    <string name="quake_host_store_failed">無法讀取或儲存主機。現有資料已保留。</string>
+    <string name="quake_terminal_failed">終端機無法啟動。此裝置可能無法使用內附的執行環境。未開啟替代 Shell。</string>
+    <string name="quake_terminal_busy">選擇其他目標前，請中斷目前的 Herdr/SSH 終端機。</string>
+    <string name="quake_terminal_disconnect">中斷 / 返回主機</string>
+    <string name="quake_terminal_confirm">為此目標開啟獨立的互動終端機？這不會附加至所選 Omi 代理程式。Herdr 會開啟預設工作區，可能啟動自己的伺服器。不會接管現有工作階段。</string>
+    <string name="quake_terminal_open">開啟終端機</string>
+    <string name="quake_disconnect_confirm">關閉此終端機用戶端？手機 Shell 保持獨立。不會傳送停止 Herdr 伺服器或關閉代理程式的命令。</string>
+    <string name="quake_host_endpoint">%1$s@%2$s:%3$d · %4$s</string>
+    <string name="quake_host_shell_mode">SSH Shell</string>
+    <string name="quake_host_herdr_mode">透過 SSH 使用 Herdr</string>
+    <string name="quake_edit_drafts">編輯本機 Herdr 草稿</string>
+</resources>

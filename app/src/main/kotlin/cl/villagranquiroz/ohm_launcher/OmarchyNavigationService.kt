@@ -2,12 +2,15 @@ package cl.villagranquiroz.ohm_launcher
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 
 /** Play-safe navigation bridge: a direct user press can only open Recents. */
 class OmarchyNavigationService : AccessibilityService() {
     override fun onServiceConnected() {
+        super.onServiceConnected()
         instance = this
+        logState("connected")
         announceStateChanged()
     }
 
@@ -16,12 +19,29 @@ class OmarchyNavigationService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
-        instance = null
-        announceStateChanged()
+        logState("unbind")
+        releaseInstance()
         return super.onUnbind(intent)
     }
 
+    override fun onDestroy() {
+        logState("destroy")
+        releaseInstance()
+        super.onDestroy()
+    }
+
+    private fun releaseInstance() {
+        if (instance !== this) return
+        instance = null
+        announceStateChanged()
+    }
+
     fun openRecents(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
+
+    private fun logState(event: String) {
+        Log.i("OhmNavigation", "$event selected=${NavigationAccessibilityAccess.selected(this, javaClass)} " +
+            "systemEnabled=${NavigationAccessibilityAccess.systemEnabled(this)} owner=${instance === this}")
+    }
 
     private fun announceStateChanged() {
         sendBroadcast(Intent(ACTION_STATE_CHANGED).setPackage(packageName))

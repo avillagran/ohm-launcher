@@ -1,0 +1,7 @@
+<resources>
+    <string name="menu_owl_widgets">OWL · Omalauncher</string>
+    <string name="owl_clock">الساعة</string>
+    <string name="owl_battery">البطارية</string>
+    <string name="owl_widget_unavailable">أداة OWL غير متاحة</string>
+    <string name="owl_no_space">لا توجد مساحة لهذه الأداة. انقل أداة أخرى أو احذفها أولاً.</string>
+</resources>

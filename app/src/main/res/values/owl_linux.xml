@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="owl_linux_install_entry">Install Linux environment (Arch, ~%1$d MB)</string>
+    <string name="owl_linux_installing_entry">Linux environment: installing… (show progress)</string>
+    <string name="owl_linux_install_title">Linux environment for widgets</string>
+    <string name="owl_linux_install_message">Ohm will download Arch Linux ARM (%1$d MB, build %2$s) over HTTPS from its mirrors, verify it against a pinned SHA-256 and unpack it into the launcher\'s private storage. It needs about %3$.1f GB free and runs under PRoot only when a widget uses it. Linux widgets, their commands and pacman packages run inside that environment, not on the rest of the phone. Nothing is downloaded until you tap Install.</string>
+    <string name="owl_linux_install_confirm">Install</string>
+    <string name="owl_linux_hide">Hide</string>
+    <string name="owl_linux_cancel_install">Cancel installation</string>
+    <string name="owl_linux_stage_download">Downloading Arch Linux ARM… %1$.1f%%</string>
+    <string name="owl_linux_stage_verify">Verifying the download (SHA-256)…</string>
+    <string name="owl_linux_stage_extract">Unpacking… %1$.0f%%</string>
+    <string name="owl_linux_stage_configure">Setting up (pacman keyring)…</string>
+    <string name="owl_linux_install_done">Linux is ready. Widgets that need Linux can now be added from the Gallery.</string>
+    <string name="owl_linux_install_cancelled">Installation cancelled; its files were removed.</string>
+    <string name="owl_linux_error_unsupported">This phone or build cannot run the Linux environment.</string>
+    <string name="owl_linux_error_space">Not enough free storage.</string>
+    <string name="owl_linux_error_network">The download failed. Try again later: it resumes where it stopped.</string>
+    <string name="owl_linux_error_integrity">The download does not match the pinned Arch Linux ARM build, so it was discarded. The mirrors may have published a newer build; Ohm needs an update for it.</string>
+    <string name="owl_linux_error_archive">The archive could not be unpacked safely.</string>
+    <string name="owl_linux_error_kernel">This phone\'s kernel cannot run commands under PRoot.</string>
+    <string name="owl_linux_error_setup">Setting up Linux failed.</string>
+    <string name="owl_linux_terminal_title">Linux · %1$s</string>
+</resources>

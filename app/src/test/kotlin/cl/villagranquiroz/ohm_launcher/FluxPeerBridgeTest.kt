@@ -40,17 +40,21 @@ class FluxPeerBridgeTest {
 
     @Test fun fluxIdentityAndPairingPacketsAreProtocolEight() {
         val id = "92baf92fcbb34073aa190966c9de14e6"
-        val outgoing = JSONObject(FluxWire.identity(id, "Ohm", id)).getJSONObject("body")
+        val outgoing = JSONObject(FluxWire.identity(id, "Ohm", id, playStore = false)).getJSONObject("body")
         assertEquals(8, outgoing.getInt("protocolVersion"))
         assertEquals(id, outgoing.getString("targetDeviceId"))
         assertEquals(8, outgoing.getInt("targetProtocolVersion"))
-        assertEquals(FluxWire.SHARE, outgoing.getJSONArray("outgoingCapabilities").getString(0))
-        assertEquals(FluxWire.MPRIS, outgoing.getJSONArray("incomingCapabilities").getString(0))
+        val sends = outgoing.getJSONArray("outgoingCapabilities")
+        val receives = outgoing.getJSONArray("incomingCapabilities")
+        assertTrue((0 until sends.length()).any { sends.getString(it) == FluxWire.SHARE })
+        assertTrue((0 until receives.length()).any { receives.getString(it) == FluxWire.MPRIS })
+        assertTrue((0 until sends.length()).any { sends.getString(it) == FluxHerdr.TYPE })
+        assertTrue((0 until receives.length()).any { receives.getString(it) == FluxHerdr.TYPE })
         val desktop = JSONObject(FluxWire.identity(id, "node"))
         desktop.getJSONObject("body").put("incomingCapabilities", org.json.JSONArray().put(FluxWire.SHARE))
-        assertEquals("node", FluxWire.parseIdentity(desktop.toString(), id))
+        assertEquals("node", FluxWire.parseIdentity(desktop.toString(), id, playStore = false))
         desktop.getJSONObject("body").put("deviceId", "another123456789012345678901234567")
-        assertThrows(IllegalArgumentException::class.java) { FluxWire.parseIdentity(desktop.toString(), id) }
+        assertThrows(IllegalArgumentException::class.java) { FluxWire.parseIdentity(desktop.toString(), id, playStore = false) }
         assertEquals(false, FluxWire.pairReply(FluxWire.packet(FluxWire.PAIR, JSONObject().put("pair", false))))
         assertEquals(true, FluxWire.pairReply(FluxWire.packet(FluxWire.PAIR, JSONObject().put("pair", true))))
     }

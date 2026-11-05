@@ -1,0 +1,30 @@
+Optional Linux guest runtime (arm64-v8a only)
+
+lib/arm64-v8a/libproot.so and libproot-loader.so
+  PRoot 5.1.107.96 (Termux fork), GPL-2.0. Copyright STMicroelectronics and the PRoot
+  and Termux contributors; see proot-COPYING.txt.
+  Source: https://github.com/termux/proot/archive/v5.1.107.96.zip
+  sha256 75f654fe60dea92dabff2bf083ae8bfe4f91baa6a1a374786a6bf391015eebaa
+  Modified with Omalauncher's patches/proot/0001-getresuid-32-bit-ids.patch
+  (revision 54f7228003c5c7c1ae9330f68727b0d6262801f0,
+  sha256 1cc965895476af8c82fab7399c94b1fe6763c0be440f1be2c855da5984935353).
+
+lib/arm64-v8a/libtalloc.so
+  talloc 2.5.0, LGPL-3.0-or-later (talloc.c notice); see talloc-LGPL-3.0.txt,
+  talloc-library-notice.txt and GPL-3.0.txt. SONAME renamed to libtalloc.so.
+  Source: https://www.samba.org/ftp/talloc/talloc-2.5.0.tar.gz
+  sha256 912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007
+
+lib/arm64-v8a/libandroid-shmem.so
+  libandroid-shmem 0.7, BSD-3-Clause, Copyright (c) 2013 Sergii Pylypenko,
+  (c) 2017 Fredrik Fornwall; see libandroid-shmem-BSD-3-Clause.txt.
+  Source: https://github.com/termux/libandroid-shmem/archive/refs/tags/v0.7.tar.gz
+  sha256 1e5ff8459bc0a8c229dd8a94b27d119987e09ef3414331c2b5ebfff20b98e867
+
+Built from those sources with Android NDK 28.2.13676358 (API 24) following the Termux
+recipes, by tools/build_arch_runtime.py in Ohm's repository; build provenance and binary
+hashes are in third_party/arch-runtime/provenance.json.
+
+Arch Linux ARM is downloaded only when the user installs the Linux environment; it is not
+part of this app. Packaging approach adapted from Omalauncher (Simon Schubert and
+contributors, MIT; see omalauncher-MIT.txt).

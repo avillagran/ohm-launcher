@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Konfigurasi Herdr</string>
+    <string name="herdr_config_description">Buat dan edit draf tampilan lokal. Draf tetap di perangkat ini sampai Anda menyinkronkannya secara eksplisit ke PC.</string>
+    <string name="herdr_config_add">Tambah</string>
+    <string name="herdr_config_edit">Edit pilihan</string>
+    <string name="herdr_config_delete">Hapus pilihan</string>
+    <string name="herdr_config_save">Simpan draf</string>
+    <string name="herdr_config_cancel">Batal</string>
+    <string name="herdr_config_name">Nama</string>
+    <string name="herdr_config_color">Warna</string>
+    <string name="herdr_config_name_hint">Nama tampilan</string>
+    <string name="herdr_config_color_hint">Warna, misalnya #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Draf lokal · Belum disinkronkan</string>
+    <string name="herdr_config_empty">Belum ada draf lokal.</string>
+    <string name="herdr_config_select_first">Pilih draf terlebih dahulu.</string>
+    <string name="herdr_config_validation_error">Periksa nama dan masukkan warna dengan format #RRGGBB. Draf tersimpan tidak berubah.</string>
+    <string name="herdr_config_saved">Draf disimpan di perangkat ini.</string>
+    <string name="herdr_config_deleted">Draf lokal dihapus.</string>
+</resources>

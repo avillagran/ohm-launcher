@@ -1,0 +1,7 @@
+<resources>
+    <string name="menu_owl_widgets">OWL · Omalauncher</string>
+    <string name="owl_clock">時鐘</string>
+    <string name="owl_battery">電池</string>
+    <string name="owl_widget_unavailable">OWL 小工具無法使用</string>
+    <string name="owl_no_space">沒有可用空間。請先移動或刪除其他小工具。</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Konfiguracja Herdr</string>
+    <string name="herdr_config_description">Twórz i edytuj lokalne wersje robocze wyglądu. Pozostają na tym urządzeniu, dopóki jawnie nie zsynchronizujesz ich z komputerem.</string>
+    <string name="herdr_config_add">Dodaj</string>
+    <string name="herdr_config_edit">Edytuj wybrany</string>
+    <string name="herdr_config_delete">Usuń wybrany</string>
+    <string name="herdr_config_save">Zapisz wersję roboczą</string>
+    <string name="herdr_config_cancel">Anuluj</string>
+    <string name="herdr_config_name">Nazwa</string>
+    <string name="herdr_config_color">Kolor</string>
+    <string name="herdr_config_name_hint">Nazwa wyświetlana</string>
+    <string name="herdr_config_color_hint">Kolor, na przykład #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Lokalna wersja robocza · Niezsynchronizowana</string>
+    <string name="herdr_config_empty">Brak lokalnych wersji roboczych.</string>
+    <string name="herdr_config_select_first">Najpierw wybierz wersję roboczą.</string>
+    <string name="herdr_config_validation_error">Sprawdź nazwę i wpisz kolor w formacie #RRGGBB. Zapisane wersje robocze nie zostały zmienione.</string>
+    <string name="herdr_config_saved">Wersja robocza zapisana na tym urządzeniu.</string>
+    <string name="herdr_config_deleted">Lokalna wersja robocza usunięta.</string>
+</resources>

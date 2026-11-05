@@ -1,0 +1,30 @@
+<resources>
+    <string name="omi_projects_title">Omi · проекты и агенты</string>
+    <string name="omi_configure_herdr">Настроить Herdr</string>
+    <string name="omi_configure_herdr_summary">Подключить Herdr и настроить доступ к ПК</string>
+    <string name="omi_no_hosts">Нет доступных узлов Herdr</string>
+    <string name="omi_no_projects">Текущие проекты не обнаружены</string>
+    <string name="omi_no_agents">Текущие агенты не обнаружены</string>
+    <string name="omi_host_connected">Подключено</string>
+    <string name="omi_host_offline">Не в сети</string>
+    <string name="omi_project_current">Текущий</string>
+    <string name="omi_project_stale">Устаревшее наблюдение</string>
+    <string name="omi_project_offline">Не в сети</string>
+    <string name="omi_activity_line">Активность · %1$s</string>
+    <string name="omi_last_message_line">Последнее сообщение · %1$s</string>
+    <string name="omi_metadata_unavailable">Недоступно</string>
+    <string name="omi_agent_accessibility">%1$s, %2$s</string>
+    <string name="omi_agent_working">В работе</string>
+    <string name="omi_agent_blocked">Требуется внимание</string>
+    <string name="omi_agent_done">Готово</string>
+    <string name="omi_agent_idle">Без действий</string>
+    <string name="omi_agent_unknown">Неизвестное состояние</string>
+    <string name="omi_pending_deliveries">Ожидающие ответы</string>
+    <string name="omi_pending_accessibility">Ожидающий ответ %1$s, %2$s</string>
+    <string name="omi_pending_delivery_line">Ответ %1$s · %2$s</string>
+    <string name="omi_delivery_draft">Черновик</string>
+    <string name="omi_delivery_queued">В очереди · не подтверждено</string>
+    <string name="omi_delivery_claimed">Взято в работу · еще не завершено</string>
+    <string name="omi_delivery_ambiguous">Неопределенно · проверьте квитанцию о доставке</string>
+    <string name="omi_delivery_unconfirmed">Не подтверждено · проверьте квитанцию о доставке</string>
+</resources>

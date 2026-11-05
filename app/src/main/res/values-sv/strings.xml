@@ -15,6 +15,12 @@
     <string name="menu_delete">Ta bort</string>
     <string name="menu_desktops">Skrivbord</string>
     <string name="menu_personalize">Anpassa</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">Visa Omi på skrivbordet</string>
+    <string name="omi_badge_style">Aviseringsindikator</string>
+    <string name="omi_badge_balloon">Bubbla med antal</string>
+    <string name="omi_badge_dot">Punkt</string>
+    <string name="omi_badge_none">Ingen</string>
     <string name="menu_exit_edit">Avsluta redigering</string>
     <string name="menu_edit_widgets">Redigera widgetar</string>
     <string name="menu_desktop">Skrivbord</string>

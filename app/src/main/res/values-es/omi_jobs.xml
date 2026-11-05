@@ -1,0 +1,11 @@
+<resources>
+    <string name="omi_jobs_title">Avisos de trabajos de o3</string>
+    <string name="omi_jobs_attention">Requieren atención</string>
+    <string name="omi_jobs_finished">Finalizados</string>
+    <string name="omi_jobs_activity">Estado del trabajo</string>
+    <string name="omi_jobs_empty">No hay avisos de trabajos de o3.</string>
+    <string name="omi_jobs_open">Abrir o3</string>
+    <string name="omi_jobs_access">Permitir avisos de o3</string>
+    <string name="omi_jobs_disclosure">Android concede acceso a las notificaciones. Ohm las filtra para usar solo los avisos de trabajos de o3 y agruparlos aquí. Su texto queda en este teléfono, se conserva solo mientras los avisos estén activos y no se envía a Link ni a un servidor. Puedes revocar el acceso en los ajustes de Android.</string>
+    <string name="omi_jobs_app_missing">o3 no está instalado o no se pudo abrir.</string>
+</resources>

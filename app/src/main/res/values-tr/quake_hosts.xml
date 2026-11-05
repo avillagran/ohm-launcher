@@ -1,0 +1,28 @@
+<resources>
+    <string name="quake_phone_shell">Telefon kabuğu</string>
+    <string name="quake_hosts_title">Herdr / Ana makineler</string>
+    <string name="quake_hosts_description">Link katalogları, telefon çalışma ortamları ve doğrudan SSH bağlantıları ayrıdır. Terminal önizlemesi bir ajana yazma yetkisi vermez.</string>
+    <string name="quake_link_connect">Omarchy Link’e bağlan</string>
+    <string name="quake_local_herdr">Bu telefonda Herdr’yi aç</string>
+    <string name="quake_direct_description">Tam sürüm: Link kullanılamıyorsa doğrudan SSH ile bağlanın. Ana makine anahtarını terminalde doğrulayın. Kimlik bilgileri SSH istemcisinde kalır; bu ana makine listesine kaydedilmez.</string>
+    <string name="quake_play_boundary">Play, kimliği doğrulanmış Link okuma erişimini korur. Yerel Herdr ve doğrudan SSH araçları dahil değildir. Etkileşimli Link kontrolü henüz etkin değildir.</string>
+    <string name="quake_host_name">Ana makine etiketi</string>
+    <string name="quake_host_address">Ana makine adresi veya DNS adı</string>
+    <string name="quake_host_user">SSH kullanıcısı</string>
+    <string name="quake_host_port">SSH bağlantı noktası</string>
+    <string name="quake_host_herdr">Ana makinenin kabuğu yerine Herdr’yi aç</string>
+    <string name="quake_save_host">Ana makineyi kaydet (bağlantı kurmadan)</string>
+    <string name="quake_host_delete">Ana makineyi kaldır</string>
+    <string name="quake_host_invalid">Ana makineyi, kullanıcıyı ve bağlantı noktasını kontrol edin. Kayıtlı ana makineler değiştirilmedi.</string>
+    <string name="quake_host_store_failed">Kayıtlı ana makineler okunamadı veya kaydedilemedi. Mevcut veriler korundu.</string>
+    <string name="quake_terminal_failed">Terminal başlatılamadı. Birlikte gelen çalışma ortamı bu cihazda kullanılamıyor olabilir. Yerine başka bir kabuk açılmadı.</string>
+    <string name="quake_terminal_busy">Başka bir hedef seçmeden önce geçerli Herdr/SSH terminalinin bağlantısını kesin.</string>
+    <string name="quake_terminal_disconnect">Bağlantıyı kes / Ana makinelere dön</string>
+    <string name="quake_terminal_confirm">Bu hedef için bağımsız bir etkileşimli terminal açılsın mı? Seçili bir Omi ajanına bağlanmaz. Herdr varsayılan çalışma alanını açar ve kendi sunucusunu başlatabilir. Mevcut oturumlar devralınmaz.</string>
+    <string name="quake_terminal_open">Terminali aç</string>
+    <string name="quake_disconnect_confirm">Bu terminal istemcisi kapatılsın mı? Telefon kabuğu ayrı kalır. Herdr sunucusunu durdurma veya ajanı kapatma komutu gönderilmez.</string>
+    <string name="quake_host_endpoint">%1$s@%2$s:%3$d · %4$s</string>
+    <string name="quake_host_shell_mode">SSH kabuğu</string>
+    <string name="quake_host_herdr_mode">SSH üzerinden Herdr</string>
+    <string name="quake_edit_drafts">Yerel Herdr taslaklarını düzenle</string>
+</resources>

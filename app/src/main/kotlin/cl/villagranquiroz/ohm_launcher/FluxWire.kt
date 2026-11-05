@@ -113,7 +113,8 @@ internal object FluxWire {
         return packet(IDENTITY, body, dialect)
     }
 
-    fun parseIdentity(line: String, expectedId: String, expectedDialect: FluxDialect = FluxDialect.LEGACY_KDE): String {
+    fun parseIdentity(line: String, expectedId: String, expectedDialect: FluxDialect = FluxDialect.LEGACY_KDE,
+                      playStore: Boolean = BuildConfig.PLAY_STORE_DISTRIBUTION): String {
         val message = JSONObject(line)
         require(message.getString("type") == expectedDialect.identityType)
         val body = message.getJSONObject("body")
@@ -129,7 +130,17 @@ internal object FluxWire {
             }
         }
         val capabilities = body.getJSONArray("incomingCapabilities")
-        require((0 until capabilities.length()).any { capabilities.optString(it) == type(SHARE, expectedDialect) }) { "Peer cannot receive text" }
+        if (playStore) {
+            require(expectedDialect == FluxDialect.FLUX) { "Play requires native Flux" }
+            for (key in listOf("incomingCapabilities", "outgoingCapabilities")) {
+                val herdr = body.getJSONArray(key)
+                require((0 until herdr.length()).any { herdr.optString(it) == FluxHerdr.TYPE }) {
+                    "Peer lacks native Herdr capability"
+                }
+            }
+        } else require((0 until capabilities.length()).any {
+            capabilities.optString(it) == type(SHARE, expectedDialect)
+        }) { "Peer cannot receive text" }
         return body.optString("deviceName", expectedId).take(32)
     }
 

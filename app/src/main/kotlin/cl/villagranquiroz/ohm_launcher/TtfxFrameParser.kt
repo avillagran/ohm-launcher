@@ -1,76 +1,169 @@
 package cl.villagranquiroz.ohm_launcher
 
+import java.io.BufferedInputStream
 import java.io.EOFException
 import java.io.InputStream
 
 data class TtfxCell(val symbol: String?, val color: Int)
 
-data class TtfxFrame(
+/**
+ * One decoded TTFX frame. Cells are stored in flat row-major arrays so a full
+ * canvas (up to 120x160 cells at 30 fps) decodes without per-cell objects.
+ */
+class TtfxFrame internal constructor(
     val columns: Int,
     val rows: Int,
-    val cells: List<TtfxCell>,
+    private val symbols: Array<String?>,
+    private val colors: IntArray,
 ) {
-    fun cell(column: Int, row: Int): TtfxCell = cells[row * columns + column]
+    val size: Int get() = symbols.size
+
+    fun symbolAt(index: Int): String? = symbols[index]
+
+    fun colorAt(index: Int): Int = colors[index]
+
+    fun cell(column: Int, row: Int): TtfxCell {
+        val index = row * columns + column
+        return TtfxCell(symbols[index], colors[index])
+    }
 }
 
 object TtfxFrameParser {
     private const val DEFAULT_COLOR = -1
+    private const val CACHED_CODE_POINTS = 0x3000
+    private const val MAX_INLINE_SGR_VALUES = 32
+
+    /** Interned one-codepoint strings (ASCII, box drawing, blocks, braille).
+     *  Racy initialization is benign: Strings are immutable and safely published. */
+    private val symbolCache = arrayOfNulls<String>(CACHED_CODE_POINTS)
 
     fun parse(source: String): TtfxFrame {
-        val lines = mutableListOf<MutableList<TtfxCell>>(mutableListOf())
+        val length = source.length
+        // Every cell consumes at least one char, so the source length bounds the cell count.
+        val rawSymbols = arrayOfNulls<String>(length)
+        val rawColors = IntArray(length)
+        var lineStarts = IntArray(64)
+        var lineCount = 1
+        val sgrValues = IntArray(MAX_INLINE_SGR_VALUES)
+        var count = 0
         var color = DEFAULT_COLOR
         var index = 0
-        while (index < source.length) {
+        while (index < length) {
             val character = source[index]
-            if (character == '\u001B' && index + 1 < source.length && source[index + 1] == '[') {
+            if (character == '\u001B' && index + 1 < length && source[index + 1] == '[') {
                 val end = source.indexOf('m', index + 2)
                 if (end >= 0) {
-                    color = applySgr(source.substring(index + 2, end), color)
+                    color = applySgr(source, index + 2, end, color, sgrValues)
                     index = end + 1
                     continue
                 }
             }
             when (character) {
-                '\n' -> lines.add(mutableListOf())
+                '\n' -> {
+                    if (lineCount == lineStarts.size) lineStarts = lineStarts.copyOf(lineCount * 2)
+                    lineStarts[lineCount++] = count
+                }
                 '\r' -> Unit
                 else -> {
                     val codePoint = source.codePointAt(index)
-                    val symbol = String(Character.toChars(codePoint))
-                    lines.last().add(TtfxCell(symbol.takeUnless { it == " " }, color))
+                    rawSymbols[count] = symbolFor(codePoint)
+                    rawColors[count] = color
+                    count++
                     index += Character.charCount(codePoint)
                     continue
                 }
             }
             index++
         }
-        while (lines.size > 1 && lines.last().isEmpty()) lines.removeAt(lines.lastIndex)
-        val columns = lines.maxOfOrNull { it.size } ?: 0
-        val empty = TtfxCell(null, DEFAULT_COLOR)
-        val cells = buildList {
-            lines.forEach { line ->
-                addAll(line)
-                repeat(columns - line.size) { add(empty) }
-            }
+        var rows = lineCount
+        while (rows > 1 && lineEnd(lineStarts, lineCount, count, rows - 1) == lineStarts[rows - 1]) rows--
+        var columns = 0
+        for (row in 0 until rows) {
+            columns = maxOf(columns, lineEnd(lineStarts, lineCount, count, row) - lineStarts[row])
         }
-        return TtfxFrame(columns, lines.size, cells)
+        val symbols = arrayOfNulls<String>(columns * rows)
+        val colors = IntArray(columns * rows)
+        colors.fill(DEFAULT_COLOR)
+        for (row in 0 until rows) {
+            val from = lineStarts[row]
+            val width = lineEnd(lineStarts, lineCount, count, row) - from
+            System.arraycopy(rawSymbols, from, symbols, row * columns, width)
+            System.arraycopy(rawColors, from, colors, row * columns, width)
+        }
+        return TtfxFrame(columns, rows, symbols, colors)
+    }
+
+    private fun lineEnd(lineStarts: IntArray, lineCount: Int, count: Int, row: Int): Int =
+        if (row + 1 < lineCount) lineStarts[row + 1] else count
+
+    private fun symbolFor(codePoint: Int): String? {
+        if (codePoint == ' '.code) return null
+        if (codePoint >= CACHED_CODE_POINTS) return String(Character.toChars(codePoint))
+        return symbolCache[codePoint] ?: String(Character.toChars(codePoint)).also {
+            symbolCache[codePoint] = it
+        }
+    }
+
+    /** Parses `ESC[<params>m` in place; matches `split(';').mapNotNull(toIntOrNull)`. */
+    private fun applySgr(source: String, start: Int, end: Int, current: Int, values: IntArray): Int {
+        if (start == end) return DEFAULT_COLOR
+        var size = 0
+        var tokenStart = start
+        while (tokenStart <= end) {
+            var tokenEnd = source.indexOf(';', tokenStart)
+            if (tokenEnd < 0 || tokenEnd > end) tokenEnd = end
+            val value = parseInt(source, tokenStart, tokenEnd)
+            if (value != null) {
+                if (size == values.size) return applySgr(source.substring(start, end), current)
+                values[size++] = value
+            }
+            tokenStart = tokenEnd + 1
+        }
+        return applySgr(values, size, current)
+    }
+
+    private fun parseInt(source: String, start: Int, end: Int): Int? {
+        if (start >= end) return null
+        var index = start
+        var negative = false
+        val first = source[index]
+        if (first == '-' || first == '+') {
+            if (end - start == 1) return null
+            negative = first == '-'
+            index++
+        }
+        var value = 0L
+        while (index < end) {
+            val digit = source[index] - '0'
+            if (digit !in 0..9) return null
+            value = value * 10 + digit
+            if (value > Int.MAX_VALUE.toLong() + 1) return null
+            index++
+        }
+        val signed = if (negative) -value else value
+        return if (signed in Int.MIN_VALUE..Int.MAX_VALUE) signed.toInt() else null
     }
 
     private fun applySgr(raw: String, current: Int): Int {
         if (raw.isEmpty()) return DEFAULT_COLOR
-        val values = raw.split(';').mapNotNull(String::toIntOrNull)
+        val values = raw.split(';').mapNotNull(String::toIntOrNull).toIntArray()
+        return applySgr(values, values.size, current)
+    }
+
+    private fun applySgr(values: IntArray, size: Int, current: Int): Int {
         var color = current
         var index = 0
-        while (index < values.size) {
+        while (index < size) {
             when (values[index]) {
                 0, 39 -> color = DEFAULT_COLOR
                 in 30..37 -> color = BASIC_COLORS[values[index] - 30]
                 in 90..97 -> color = BRIGHT_COLORS[values[index] - 90]
                 38 -> when {
-                    values.getOrNull(index + 1) == 2 && index + 4 < values.size -> {
+                    index + 1 < size && values[index + 1] == 2 && index + 4 < size -> {
                         color = argb(values[index + 2], values[index + 3], values[index + 4])
                         index += 4
                     }
-                    values.getOrNull(index + 1) == 5 && index + 2 < values.size -> {
+                    index + 1 < size && values[index + 1] == 5 && index + 2 < size -> {
                         color = xterm(values[index + 2])
                         index += 2
                     }
@@ -111,7 +204,11 @@ object TtfxFrameParser {
     )
 }
 
-class TtfxFrameReader(private val input: InputStream) {
+class TtfxFrameReader(source: InputStream) {
+    // Process pipes are unbuffered on Android; the header is read byte by byte.
+    private val input: InputStream =
+        if (source is BufferedInputStream) source else BufferedInputStream(source, 64 * 1024)
+
     fun next(): String? {
         val header = StringBuilder()
         while (true) {

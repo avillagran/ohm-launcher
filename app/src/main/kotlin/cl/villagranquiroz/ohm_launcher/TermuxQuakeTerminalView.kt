@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
 import android.text.InputType
+import android.system.Os
+import android.system.OsConstants
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.Gravity
@@ -21,13 +23,22 @@ import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import java.io.File
 
-/** Quake panel backed by Termux's production ANSI/VT terminal emulator. */
+/**
+ * Ohm's terminal wrapper uses Termux terminal-view / terminal-emulator v0.118.3.
+ * Those third-party libraries belong to the Termux project (Apache-2.0 library exceptions).
+ * Upstream: https://github.com/termux/termux-app/tree/v0.118.3; see README acknowledgements.
+ */
 class TermuxQuakeTerminalView @JvmOverloads constructor(
     context: Context,
     attributes: AttributeSet? = null,
 ) : LinearLayout(context, attributes) {
     private val terminal = TerminalView(context, null)
     private var session: TerminalSession? = null
+    var selectedTarget: QuakeSessionTarget = QuakeSessionTarget.LocalShell
+        private set
+    val hasSession: Boolean get() = session != null
+    private var managedSessionAttempted = false
+    private var inputGeneration = 0L
     private var binDirectory = File(context.filesDir, "bin")
     private var homeDirectory = context.filesDir
     private var shellPath = "/system/bin/sh"
@@ -40,6 +51,7 @@ class TermuxQuakeTerminalView @JvmOverloads constructor(
     private lateinit var toolbarScroll: HorizontalScrollView
 
     var onClose: (() -> Unit)? = null
+    var onLaunchFailure: ((Throwable) -> Unit)? = null
 
     private val swipeDetector = GestureDetector(
         context,
@@ -63,6 +75,8 @@ class TermuxQuakeTerminalView @JvmOverloads constructor(
         configureTerminal()
         addView(terminal, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         buildHeader()
+        // Omi owns target selection; Quake is only the terminal surface, without its own buttons.
+        toolbarScroll.visibility = android.view.View.GONE
         submitTheme()
         isFocusableInTouchMode = true
     }
@@ -112,30 +126,74 @@ class TermuxQuakeTerminalView @JvmOverloads constructor(
         }
     }
 
+    /** Explicit selection never starts a shell or silently replaces an existing connection. */
+    fun selectTarget(target: QuakeSessionTarget) {
+        QuakeSessionLaunch.plan(target, DistributionPolicy(BuildConfig.PLAY_STORE_DISTRIBUTION),
+            binDirectory, homeDirectory, shellPath, linkerPath)
+        check(session == null || selectedTarget == target) { "Disconnect the current terminal before selecting another host" }
+        if (session != null) return
+        inputGeneration++
+        selectedTarget = target
+        managedSessionAttempted = false
+    }
+
     fun startSession() {
         if (session?.isRunning == true) return
+        // A dead/uncertain remote client stays dead until a new explicit selection.
+        if (selectedTarget != QuakeSessionTarget.LocalShell && (session != null || managedSessionAttempted)) return
+        if (selectedTarget != QuakeSessionTarget.LocalShell) managedSessionAttempted = true
+        try {
+            prepareSession()
+        } catch (error: Exception) {
+            // Preparation and attachment failures obey the same no-retry policy as a missing runtime.
+            session?.finishIfRunning()
+            session = null
+            terminal.attachSession(null)
+            onLaunchFailure?.invoke(error)
+        }
+    }
+
+    private fun prepareSession() {
+        val spec = QuakeSessionLaunch.plan(selectedTarget, DistributionPolicy(BuildConfig.PLAY_STORE_DISTRIBUTION),
+                binDirectory, homeDirectory, shellPath, linkerPath).also { launch ->
+                launch.requiredTool?.let { tool ->
+                    val binary = binDirectory.resolve(tool)
+                    check(binary.isFile && !OsConstants.S_ISLNK(Os.lstat(binary.absolutePath).st_mode)) { "Bundled terminal tool is unavailable" }
+                }
+            }
         homeDirectory.mkdirs()
         binDirectory.mkdirs()
+        val sessionHome = if (selectedTarget is QuakeSessionTarget.Ssh) homeDirectory.resolve("quake-ssh") else homeDirectory
+        if (!sessionHome.isDirectory) check(sessionHome.mkdirs()) { "Unable to prepare terminal home" }
+        check(!OsConstants.S_ISLNK(Os.lstat(sessionHome.absolutePath).st_mode)) { "Invalid terminal home" }
+        if (selectedTarget is QuakeSessionTarget.Ssh) {
+            val sshDirectory = sessionHome.resolve(".ssh")
+            if (!sshDirectory.isDirectory) check(sshDirectory.mkdir()) { "Unable to prepare SSH state" }
+            check(!OsConstants.S_ISLNK(Os.lstat(sshDirectory.absolutePath).st_mode)) { "Invalid SSH state" }
+        }
         val rc = homeDirectory.resolve(".ohm_shellrc")
-        rc.writeText(InteractiveShellBootstrap.render(binDirectory, homeDirectory, shellPath, linkerPath))
-        val environment = arrayOf(
-            "HOME=${homeDirectory.absolutePath}",
+        if (selectedTarget == QuakeSessionTarget.LocalShell)
+            rc.writeText(InteractiveShellBootstrap.render(binDirectory, homeDirectory, shellPath, linkerPath))
+        val environment = spec.environment?.let { guest ->
+            (guest + mapOf("TERM" to "xterm-256color", "COLORTERM" to "truecolor")).map { (key, value) -> "$key=$value" }
+        } ?: listOf(
+            "HOME=${sessionHome.absolutePath}",
             "TMPDIR=${homeDirectory.absolutePath}",
             "TMUX_TMPDIR=${homeDirectory.absolutePath}",
             "TERM=xterm-256color",
             "COLORTERM=truecolor",
             "TERMINFO=${homeDirectory.resolve(".terminfo").absolutePath}",
             "SHELL=$shellPath",
-            "ENV=${rc.absolutePath}",
+
             "PATH=${binDirectory.absolutePath}:/system/bin:/system/xbin:/sbin:/vendor/bin:/odm/bin:/product/bin",
             "LD_LIBRARY_PATH=${binDirectory.absolutePath}",
             "HERDR_EXECUTABLE=${binDirectory.resolve("herdr").absolutePath}",
-        )
+        ) + if (selectedTarget == QuakeSessionTarget.LocalShell) listOf("ENV=${rc.absolutePath}") else emptyList()
         val created = TerminalSession(
-            shellPath,
-            homeDirectory.absolutePath,
-            arrayOf(shellPath, "-i"),
-            environment,
+            spec.executable,
+            (spec.workingDirectory ?: sessionHome).absolutePath,
+            spec.arguments.toTypedArray(),
+            environment.toTypedArray(),
             4000,
             sessionClient,
         )
@@ -144,7 +202,10 @@ class TermuxQuakeTerminalView @JvmOverloads constructor(
     }
 
     fun focusInputAndShowKeyboard() {
+        val expectedGeneration = inputGeneration
+        val expectedSession = session
         terminal.post {
+            if (inputGeneration != expectedGeneration || session !== expectedSession || !isShown || !isAttachedToWindow) return@post
             terminal.requestFocus()
             val keyboard = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             keyboard.showSoftInput(terminal, InputMethodManager.SHOW_IMPLICIT)
@@ -152,6 +213,7 @@ class TermuxQuakeTerminalView @JvmOverloads constructor(
     }
 
     fun hideKeyboard() {
+        inputGeneration++
         val keyboard = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         keyboard.hideSoftInputFromWindow(windowToken, 0)
         terminal.clearFocus()
@@ -159,6 +221,8 @@ class TermuxQuakeTerminalView @JvmOverloads constructor(
     }
 
     fun release() {
+        inputGeneration++
+        if (selectedTarget != QuakeSessionTarget.LocalShell) managedSessionAttempted = true
         session?.finishIfRunning()
         session = null
         terminal.attachSession(null)

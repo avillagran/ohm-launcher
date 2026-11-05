@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Herdr の設定</string>
+    <string name="herdr_config_description">ローカル表示用の下書きを作成・編集します。PC と明示的に同期するまで、この端末に保存されます。</string>
+    <string name="herdr_config_add">追加</string>
+    <string name="herdr_config_edit">選択項目を編集</string>
+    <string name="herdr_config_delete">選択項目を削除</string>
+    <string name="herdr_config_save">下書きを保存</string>
+    <string name="herdr_config_cancel">キャンセル</string>
+    <string name="herdr_config_name">名前</string>
+    <string name="herdr_config_color">色</string>
+    <string name="herdr_config_name_hint">表示名</string>
+    <string name="herdr_config_color_hint">色（例：#RRGGBB）</string>
+    <string name="herdr_config_local_unsynced">ローカル下書き · 未同期</string>
+    <string name="herdr_config_empty">ローカル下書きはありません。</string>
+    <string name="herdr_config_select_first">先に下書きを選択してください。</string>
+    <string name="herdr_config_validation_error">名前を確認し、#RRGGBB 形式の色を入力してください。保存済みの下書きは変更されていません。</string>
+    <string name="herdr_config_saved">この端末に下書きを保存しました。</string>
+    <string name="herdr_config_deleted">ローカル下書きを削除しました。</string>
+</resources>

@@ -15,6 +15,12 @@
     <string name="menu_delete">削除</string>
     <string name="menu_desktops">デスクトップ</string>
     <string name="menu_personalize">カスタマイズ</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">デスクトップにOmiを表示</string>
+    <string name="omi_badge_style">通知バッジ</string>
+    <string name="omi_badge_balloon">件数付きの吹き出し</string>
+    <string name="omi_badge_dot">ドット</string>
+    <string name="omi_badge_none">なし</string>
     <string name="menu_exit_edit">編集を終了</string>
     <string name="menu_edit_widgets">ウィジェットを編集</string>
     <string name="menu_desktop">デスクトップ</string>

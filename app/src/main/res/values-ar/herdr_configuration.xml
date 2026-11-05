@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">إعدادات Herdr</string>
+    <string name="herdr_config_description">أنشئ مسودات العرض المحلية وعدّلها. تبقى على هذا الجهاز حتى تزامنها صراحةً مع الكمبيوتر.</string>
+    <string name="herdr_config_add">إضافة</string>
+    <string name="herdr_config_edit">تعديل المحدد</string>
+    <string name="herdr_config_delete">حذف المحدد</string>
+    <string name="herdr_config_save">حفظ المسودة</string>
+    <string name="herdr_config_cancel">إلغاء</string>
+    <string name="herdr_config_name">الاسم</string>
+    <string name="herdr_config_color">اللون</string>
+    <string name="herdr_config_name_hint">اسم العرض</string>
+    <string name="herdr_config_color_hint">اللون، مثل ‎#RRGGBB‎</string>
+    <string name="herdr_config_local_unsynced">مسودة محلية · غير متزامنة</string>
+    <string name="herdr_config_empty">لا توجد مسودات محلية بعد.</string>
+    <string name="herdr_config_select_first">اختر مسودة أولاً.</string>
+    <string name="herdr_config_validation_error">تحقق من الاسم وأدخل لوناً بتنسيق ‎#RRGGBB‎. لم تتغير المسودات المحفوظة.</string>
+    <string name="herdr_config_saved">حُفظت المسودة على هذا الجهاز.</string>
+    <string name="herdr_config_deleted">حُذفت المسودة المحلية.</string>
+</resources>

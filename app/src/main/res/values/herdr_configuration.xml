@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Herdr configuration</string>
+    <string name="herdr_config_description">Create and edit local display drafts. They remain on this device until you explicitly sync them to your PC.</string>
+    <string name="herdr_config_add">Add</string>
+    <string name="herdr_config_edit">Edit selected</string>
+    <string name="herdr_config_delete">Delete selected</string>
+    <string name="herdr_config_save">Save draft</string>
+    <string name="herdr_config_cancel">Cancel</string>
+    <string name="herdr_config_name">Name</string>
+    <string name="herdr_config_color">Color</string>
+    <string name="herdr_config_name_hint">Display name</string>
+    <string name="herdr_config_color_hint">Color, for example #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Local draft · Not synced</string>
+    <string name="herdr_config_empty">No local drafts yet.</string>
+    <string name="herdr_config_select_first">Select a draft first.</string>
+    <string name="herdr_config_validation_error">Check the name and enter a color in #RRGGBB format. Your saved drafts were not changed.</string>
+    <string name="herdr_config_saved">Draft saved on this device.</string>
+    <string name="herdr_config_deleted">Local draft deleted.</string>
+</resources>

@@ -15,6 +15,12 @@
     <string name="menu_delete">Hapus</string>
     <string name="menu_desktops">Desktop</string>
     <string name="menu_personalize">Personalisasi</string>
+    <string name="menu_omi">Omi</string>
+    <string name="omi_show_widget">Tampilkan Omi di desktop</string>
+    <string name="omi_badge_style">Indikator notifikasi</string>
+    <string name="omi_badge_balloon">Balon notifikasi dengan angka</string>
+    <string name="omi_badge_dot">Titik</string>
+    <string name="omi_badge_none">Tidak ada</string>
     <string name="menu_exit_edit">Keluar dari mode edit</string>
     <string name="menu_edit_widgets">Edit widget</string>
     <string name="menu_desktop">Desktop</string>

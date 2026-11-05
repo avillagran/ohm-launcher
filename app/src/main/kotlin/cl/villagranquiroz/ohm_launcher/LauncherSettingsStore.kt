@@ -109,12 +109,29 @@ class LauncherSettingsStore(
         val latest = readDocument()
         if (latest.has("omarchyTheme")) updated.put("omarchyTheme", latest.get("omarchyTheme"))
         else updated.remove("omarchyTheme")
+        if (latest.has("omiPos")) updated.put("omiPos", latest.get("omiPos")) else updated.remove("omiPos")
         // A style editor opened before a QR rotation cannot roll back credentials or consent.
         for (key in listOf("omarchyPeer", "omarchyClipboardSyncEnabled")) {
             if (latest.has(key)) updated.put(key, latest.get(key)) else updated.remove(key)
         }
         writeDocument(updated)
         return LauncherSettings.parse(updated)
+    }
+
+    /** Writes only Omi's screen fraction, preserving every newer settings field on disk. */
+    @Synchronized
+    fun updateOmiPosition(position: ControlPosition): ControlPosition {
+        val updated = readDocument()
+        val normalized = ControlPosition(
+            dx = OmiDragPolicy.clampX(position.dx),
+            dy = OmiDragPolicy.clampY(position.dy),
+        )
+        val omiPosition = updated.optJSONObject("omiPos") ?: JSONObject()
+        omiPosition.put("dx", normalized.dx)
+        omiPosition.put("dy", normalized.dy)
+        updated.put("omiPos", omiPosition)
+        writeDocument(updated)
+        return normalized
     }
 
     /** Applies a raw document transaction and writes only after the result is valid JSON. */

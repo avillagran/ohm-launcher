@@ -1,0 +1,4 @@
+<resources>
+    <string name="omi_open_in_quake">सत्र Quake में खोलें</string>
+    <string name="omi_quake_read_only">दूरस्थ Herdr सत्र · केवल पढ़ने के लिए</string>
+</resources>

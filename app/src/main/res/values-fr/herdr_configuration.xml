@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="herdr_config_title">Configuration Herdr</string>
+    <string name="herdr_config_description">Créez et modifiez des brouillons d’affichage locaux. Ils restent sur cet appareil jusqu’à leur synchronisation explicite avec votre PC.</string>
+    <string name="herdr_config_add">Ajouter</string>
+    <string name="herdr_config_edit">Modifier la sélection</string>
+    <string name="herdr_config_delete">Supprimer la sélection</string>
+    <string name="herdr_config_save">Enregistrer le brouillon</string>
+    <string name="herdr_config_cancel">Annuler</string>
+    <string name="herdr_config_name">Nom</string>
+    <string name="herdr_config_color">Couleur</string>
+    <string name="herdr_config_name_hint">Nom affiché</string>
+    <string name="herdr_config_color_hint">Couleur, par exemple #RRGGBB</string>
+    <string name="herdr_config_local_unsynced">Brouillon local · Non synchronisé</string>
+    <string name="herdr_config_empty">Aucun brouillon local pour le moment.</string>
+    <string name="herdr_config_select_first">Sélectionnez d’abord un brouillon.</string>
+    <string name="herdr_config_validation_error">Vérifiez le nom et saisissez une couleur au format #RRGGBB. Les brouillons enregistrés n’ont pas été modifiés.</string>
+    <string name="herdr_config_saved">Brouillon enregistré sur cet appareil.</string>
+    <string name="herdr_config_deleted">Brouillon local supprimé.</string>
+</resources>

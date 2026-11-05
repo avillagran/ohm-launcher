@@ -11,6 +11,8 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLSocket
 
@@ -26,6 +28,7 @@ class FluxSessionDialectTest {
             val errors = AtomicReference<Throwable>()
             val received = AtomicReference<String>()
             val desktopKey = AtomicReference<String>()
+            val phoneChecked = CountDownLatch(1)
             val timestamp = System.currentTimeMillis() / 1000
             val worker = Thread {
                 try {
@@ -37,12 +40,23 @@ class FluxSessionDialectTest {
                         assertFalse(incoming.paired)
                         desktopKey.set(incoming.key(timestamp))
                         incoming.acceptIncomingPair(timestamp) { it() }
-                        incoming.readPair(onShare = { received.set((it as FluxIncomingShare.Text).value) })
+                        if (BuildConfig.PLAY_STORE_DISTRIBUTION) {
+                            assertTrue("phone checks stalled", phoneChecked.await(10, TimeUnit.SECONDS))
+                        } else incoming.readPair(onShare = { received.set((it as FluxIncomingShare.Text).value) })
                     }
                 } catch (error: Throwable) { errors.set(error) }
             }.apply { start() }
             try {
                 val endpoint = FluxDiscovery.Endpoint(desktopId, "Desktop", InetAddress.getLoopbackAddress(), listener.localPort, dialect)
+                if (BuildConfig.PLAY_STORE_DISTRIBUTION && dialect != FluxDialect.FLUX) {
+                    assertThrows(IllegalArgumentException::class.java) { FluxSession.connect(endpoint, phone).close() }
+                    worker.join(10_000)
+                    assertFalse("peer stalled", worker.isAlive)
+                    assertTrue(errors.get() is IllegalArgumentException)
+                    assertNull(phone.pinned(desktopId))
+                    assertNull(desktop.pinned(phoneId))
+                    return@withListener
+                }
                 FluxSession.connect(endpoint, phone).use { outgoing ->
                     assertEquals(dialect, outgoing.dialect)
                     assertThrows(IllegalStateException::class.java) { outgoing.sendText("before approval") }
@@ -52,13 +66,17 @@ class FluxSessionDialectTest {
                     assertEquals(desktopKey.get(), outgoing.key(timestamp))
                     outgoing.confirmPair { it() }
                     bind(outgoing)
-                    outgoing.sendText("after explicit approval")
+                    if (BuildConfig.PLAY_STORE_DISTRIBUTION) {
+                        assertThrows(IllegalStateException::class.java) { outgoing.sendText("after explicit approval") }
+                        phoneChecked.countDown()
+                    } else outgoing.sendText("after explicit approval")
                     worker.join(10_000)
                     assertFalse("peer stalled", worker.isAlive)
                     errors.get()?.let { throw AssertionError("peer failed", it) }
-                    assertEquals("after explicit approval", received.get())
+                    if (BuildConfig.PLAY_STORE_DISTRIBUTION) assertNull(received.get())
+                    else assertEquals("after explicit approval", received.get())
                 }
-            } finally { listener.close(); worker.join(10_000) }
+            } finally { phoneChecked.countDown(); listener.close(); worker.join(10_000) }
         }
     }
 

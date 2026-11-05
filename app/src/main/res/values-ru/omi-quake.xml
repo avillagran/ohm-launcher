@@ -1,0 +1,4 @@
+<resources>
+    <string name="omi_open_in_quake">Открыть сессию в Quake</string>
+    <string name="omi_quake_read_only">Удалённая сессия Herdr · только чтение</string>
+</resources>

@@ -2,7 +2,6 @@ package cl.villagranquiroz.ohm_launcher
 
 import android.content.Context
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -41,6 +40,7 @@ internal object NerdGlyph {
     const val EYE = "\uF06E"
     const val EYE_SLASH = "\uF070"
     const val BELL = "\uF0F3"
+    const val SMILE = "\uF118"
     const val CLOSE = "\uF00D"
     const val MENU = "\uF0C9"
     const val PALETTE = "\uF53F"
@@ -52,11 +52,6 @@ internal object NerdGlyph {
     const val SEARCH = "\uF002"
     const val STAR = "\uF005"
     const val STAR_EMPTY = "\uF006"
-}
-
-internal object NerdFont {
-    fun load(context: Context): Typeface =
-        Typeface.createFromAsset(context.assets, "fonts/SymbolsNerdFontMono-Regular.ttf")
 }
 
 internal data class OrbitalAction(

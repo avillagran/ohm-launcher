@@ -1,0 +1,6 @@
+<resources>
+    <string name="owl_import_file">Import .owl file</string>
+    <string name="owl_import_failed">Could not import OWL: %1$s</string>
+    <string name="owl_import_read_failed">Could not read the selected OWL file.</string>
+    <string name="owl_import_invalid_utf8">The file is not valid UTF-8 text.</string>
+</resources>

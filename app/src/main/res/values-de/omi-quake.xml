@@ -1,0 +1,4 @@
+<resources>
+    <string name="omi_open_in_quake">Sitzung in Quake öffnen</string>
+    <string name="omi_quake_read_only">Entfernte Herdr-Sitzung · nur lesen</string>
+</resources>

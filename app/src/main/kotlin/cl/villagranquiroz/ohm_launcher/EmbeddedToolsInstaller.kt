@@ -3,7 +3,14 @@ package cl.villagranquiroz.ohm_launcher
 import java.io.File
 import java.io.InputStream
 
-/** Installs the bundled Android command-line tools into the app-private noexec store. */
+/**
+ * Ohm's installer adapter, not the author of the bundled command-line runtimes.
+ * Third-party components include Herdr (herdrdev/herdr), Dropbear (dbclient /
+ * dropbearmulti), and Android tools packaged by the Termux project.
+ * See README.md, "Third-party acknowledgements and provenance", for upstreams.
+ * Preserve each component's original copyright and license notices when packaging.
+ * Installs tools into the app-private noexec store.
+ */
 class EmbeddedToolsInstaller(
     private val filesRoot: File,
     private val openAsset: (String) -> InputStream,

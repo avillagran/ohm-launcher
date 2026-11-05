@@ -94,6 +94,9 @@ class AndroidAppWidgetHostController(
         approved: Boolean,
     ): AppWidgetBindingCompletion = bindingCoordinator.complete(appWidgetId, approved)
 
+    fun restorePendingBinding(appWidgetId: Int, provider: String): Boolean =
+        bindingCoordinator.restorePending(appWidgetId, provider)
+
     fun deleteAppWidgetId(appWidgetId: Int) {
         bindingCoordinator.delete(appWidgetId)
     }
@@ -106,6 +109,16 @@ class AndroidAppWidgetHostController(
         val providerInfo = manager.getAppWidgetInfo(appWidgetId) ?: return null
         return host.createView(context, appWidgetId, providerInfo).also { view ->
             sizeHostView(view, size)
+            view.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                val width = right - left
+                val height = bottom - top
+                if (width != oldRight - oldLeft || height != oldBottom - oldTop) {
+                    AppWidgetHostViewSize.fromPlatformMap(
+                        mapOf("width" to width, "height" to height),
+                        view.resources.displayMetrics.density,
+                    )?.let { updateHostViewOptions(view, it) }
+                }
+            }
         }
     }
 
@@ -123,9 +136,13 @@ class AndroidAppWidgetHostController(
 
     fun sizeHostView(view: AppWidgetHostView, size: AppWidgetHostViewSize) {
         view.layoutParams = ViewGroup.LayoutParams(size.widthPx, size.heightPx)
+        updateHostViewOptions(view, size)
+    }
+
+    private fun updateHostViewOptions(view: AppWidgetHostView, size: AppWidgetHostViewSize) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             view.updateAppWidgetSize(
-                Bundle.EMPTY,
+                Bundle(),
                 listOf(SizeF(size.widthDp.toFloat(), size.heightDp.toFloat())),
             )
         } else {
@@ -139,7 +156,7 @@ class AndroidAppWidgetHostController(
         size: AppWidgetHostViewSize,
     ) {
         view.updateAppWidgetSize(
-            Bundle.EMPTY,
+            Bundle(),
             size.widthDp,
             size.heightDp,
             size.widthDp,

@@ -52,6 +52,27 @@ class FluxHerdrTest {
         assertNull(FluxHerdr.decode(output(catalog(false),FluxHerdr.CATALOG)))
         assertNull(FluxHerdr.decode(output(detail().put("agent",raw().put("instance","e".repeat(32))),"link:"+"f".repeat(32))))
     }
+    @Test fun catalogAgentCarriesBoundedLastLinesPreview() {
+        val doc = catalog()
+        val rawAgent = doc.getJSONArray("instances").getJSONObject(0).getJSONArray("agents").getJSONObject(0)
+        rawAgent.put("preview", JSONArray().put("first line").put("second line"))
+        val decoded = FluxHerdr.decode(output(doc, FluxHerdr.CATALOG)) as HerdrEvent.Catalog
+        assertEquals(listOf("first line", "second line"), decoded.instances[0].agents[0].preview)
+        // Absent preview decodes as empty (older Link servers).
+        val legacy = FluxHerdr.decode(output(catalog(), FluxHerdr.CATALOG)) as HerdrEvent.Catalog
+        assertEquals(emptyList<String>(), legacy.instances[0].agents[0].preview)
+        // Malformed previews are rejected, never rendered.
+        for (bad in listOf(
+            JSONArray().put("a").put("b").put("c"),
+            JSONArray().put("x".repeat(121)),
+            JSONArray().put("bad\u0007control"),
+            JSONArray().put(42),
+        )) {
+            val broken = catalog()
+            broken.getJSONArray("instances").getJSONObject(0).getJSONArray("agents").getJSONObject(0).put("preview", bad)
+            assertNull(FluxHerdr.decode(output(broken, FluxHerdr.CATALOG)))
+        }
+    }
     @Test fun durableReceiptDistinguishesQueuedAndSettled() {
         val row=JSONObject().put("delivery_id","d".repeat(32)).put("agent",agent.key).put("instance",agent.instance)
             .put("status","queued").put("delivered",false).put("can_approve",false)

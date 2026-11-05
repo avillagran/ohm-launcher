@@ -1,0 +1,28 @@
+<resources>
+    <string name="quake_phone_shell">Оболонка телефона</string>
+    <string name="quake_hosts_title">Herdr / Вузли</string>
+    <string name="quake_hosts_description">Каталоги Link, середовища телефона й прямі SSH-підключення окремі. Перегляд термінала не дозволяє вводити дані агенту.</string>
+    <string name="quake_link_connect">Підключитися до Omarchy Link</string>
+    <string name="quake_local_herdr">Відкрити Herdr на цьому телефоні</string>
+    <string name="quake_direct_description">Повна версія: підключайтеся напряму через SSH, якщо Link недоступний. Перевірте ключ вузла в терміналі. Облікові дані залишаються в SSH-клієнті й не зберігаються в цьому списку вузлів.</string>
+    <string name="quake_play_boundary">Play зберігає автентифікований доступ для читання через Link. Локальний Herdr і прямі засоби SSH не включені. Інтерактивне керування Link ще не ввімкнено.</string>
+    <string name="quake_host_name">Назва вузла</string>
+    <string name="quake_host_address">Адреса вузла або ім’я DNS</string>
+    <string name="quake_host_user">Користувач SSH</string>
+    <string name="quake_host_port">Порт SSH</string>
+    <string name="quake_host_herdr">Відкрити Herdr на вузлі замість його оболонки</string>
+    <string name="quake_save_host">Зберегти вузол (без підключення)</string>
+    <string name="quake_host_delete">Видалити вузол</string>
+    <string name="quake_host_invalid">Перевірте вузол, користувача й порт. Збережені вузли не змінено.</string>
+    <string name="quake_host_store_failed">Не вдалося прочитати або зберегти вузли. Наявні дані збережено.</string>
+    <string name="quake_terminal_failed">Не вдалося запустити термінал. Вбудоване середовище може бути недоступне на пристрої. Заміни оболонки не відкривалися.</string>
+    <string name="quake_terminal_busy">Відключіть поточний термінал Herdr/SSH перед вибором іншої цілі.</string>
+    <string name="quake_terminal_disconnect">Відключити / Назад до вузлів</string>
+    <string name="quake_terminal_confirm">Відкрити незалежний інтерактивний термінал для цієї цілі? Він не приєднується до вибраного агента Omi. Herdr відкриває типовий робочий простір і може запустити власний сервер. Наявні сеанси не перехоплюються.</string>
+    <string name="quake_terminal_open">Відкрити термінал</string>
+    <string name="quake_disconnect_confirm">Закрити цей клієнт термінала? Оболонка телефона залишається окремою. Команди зупинки сервера Herdr або закриття агента не надсилатимуться.</string>
+    <string name="quake_host_endpoint">%1$s@%2$s:%3$d · %4$s</string>
+    <string name="quake_host_shell_mode">Оболонка SSH</string>
+    <string name="quake_host_herdr_mode">Herdr через SSH</string>
+    <string name="quake_edit_drafts">Редагувати локальні чернетки Herdr</string>
+</resources>
