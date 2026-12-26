@@ -249,4 +249,25 @@
     <string name="world_clock_saved_locations">Збережені місця</string>
     <string name="world_clock_remove_location">Видалити місце</string>
     <string name="flux_wallpaper_choose">Вибрати тло для телефона й Omarchy</string>
+    <string name="left_page_title">Ліва сторінка (-1)</string>
+    <string name="left_page_feed">Новини та пошук (Ohm)</string>
+    <string name="left_page_google_app">Відкрити застосунок Google</string>
+    <string name="left_page_disabled">Вимкнено</string>
+    <string name="discover_search_hint">Пошук у Google…</string>
+    <string name="discover_voice">Голосовий пошук</string>
+    <string name="discover_refresh">Оновити</string>
+    <string name="discover_top">Головне</string>
+    <string name="discover_local">Місцеві</string>
+    <string name="discover_tech">Технології</string>
+    <string name="discover_business">Бізнес</string>
+    <string name="discover_world">Світ</string>
+    <string name="discover_error">Не вдалося завантажити новини. Перевірте з’єднання.</string>
+    <string name="discover_retry">Повторити</string>
+    <string name="discover_empty">Зараз новин немає</string>
+    <string name="discover_no_app">Жоден застосунок не може це відкрити</string>
+    <string name="discover_just_now">Щойно</string>
+    <string name="discover_minutes_ago">%1$d хв тому</string>
+    <string name="discover_hours_ago">%1$d год тому</string>
+    <string name="discover_yesterday">Учора</string>
+    <string name="discover_days_ago">%1$d дн. тому</string>
 </resources>

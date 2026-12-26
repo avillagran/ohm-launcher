@@ -249,4 +249,25 @@
     <string name="world_clock_saved_locations">Gespeicherte Orte</string>
     <string name="world_clock_remove_location">Ort entfernen</string>
     <string name="flux_wallpaper_choose">Hintergrund für Telefon und Omarchy wählen</string>
+    <string name="left_page_title">Linke Seite (-1)</string>
+    <string name="left_page_feed">Nachrichten und Suche (Ohm)</string>
+    <string name="left_page_google_app">Google-App öffnen</string>
+    <string name="left_page_disabled">Deaktiviert</string>
+    <string name="discover_search_hint">Auf Google suchen…</string>
+    <string name="discover_voice">Sprachsuche</string>
+    <string name="discover_refresh">Aktualisieren</string>
+    <string name="discover_top">Schlagzeilen</string>
+    <string name="discover_local">Lokal</string>
+    <string name="discover_tech">Technologie</string>
+    <string name="discover_business">Wirtschaft</string>
+    <string name="discover_world">Welt</string>
+    <string name="discover_error">Nachrichten konnten nicht geladen werden. Prüfe deine Verbindung.</string>
+    <string name="discover_retry">Erneut versuchen</string>
+    <string name="discover_empty">Derzeit keine Nachrichten</string>
+    <string name="discover_no_app">Keine App kann das öffnen</string>
+    <string name="discover_just_now">Gerade eben</string>
+    <string name="discover_minutes_ago">Vor %1$d Min.</string>
+    <string name="discover_hours_ago">Vor %1$d Std.</string>
+    <string name="discover_yesterday">Gestern</string>
+    <string name="discover_days_ago">Vor %1$d T.</string>
 </resources>

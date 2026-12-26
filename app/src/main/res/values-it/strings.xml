@@ -249,4 +249,25 @@
     <string name="world_clock_saved_locations">Località salvate</string>
     <string name="world_clock_remove_location">Rimuovi località</string>
     <string name="flux_wallpaper_choose">Scegli sfondo per telefono e Omarchy</string>
+    <string name="left_page_title">Pagina sinistra (-1)</string>
+    <string name="left_page_feed">Notizie e ricerca (Ohm)</string>
+    <string name="left_page_google_app">Apri l’app Google</string>
+    <string name="left_page_disabled">Disattivata</string>
+    <string name="discover_search_hint">Cerca su Google…</string>
+    <string name="discover_voice">Ricerca vocale</string>
+    <string name="discover_refresh">Aggiorna</string>
+    <string name="discover_top">In evidenza</string>
+    <string name="discover_local">Locale</string>
+    <string name="discover_tech">Tecnologia</string>
+    <string name="discover_business">Economia</string>
+    <string name="discover_world">Mondo</string>
+    <string name="discover_error">Impossibile caricare le notizie. Controlla la connessione.</string>
+    <string name="discover_retry">Riprova</string>
+    <string name="discover_empty">Nessuna notizia al momento</string>
+    <string name="discover_no_app">Nessuna app può aprire questo elemento</string>
+    <string name="discover_just_now">Adesso</string>
+    <string name="discover_minutes_ago">%1$d min fa</string>
+    <string name="discover_hours_ago">%1$d h fa</string>
+    <string name="discover_yesterday">Ieri</string>
+    <string name="discover_days_ago">%1$d g fa</string>
 </resources>

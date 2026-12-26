@@ -71,8 +71,10 @@ internal class OwlCanvasView(
         } finally {
             canvas.restoreToCount(count)
         }
-        // An animated widget reads `time` (stage C's frame clock): draw again next frame while shown.
-        if (ctx.runtime.program.animated && isShown) postInvalidateOnAnimation()
+        // An animated widget reads `time` (stage C's frame clock): draw again next frame while visibly active.
+        if (ctx.runtime.program.animated && isShown && windowVisibility == VISIBLE && ctx.runtime.timeRead) {
+            postInvalidateOnAnimation()
+        }
     }
 
     // ---- onPress / onRelease / onDrag / onDragEnd (coordinates in dp) ---------------------------
@@ -178,6 +180,7 @@ internal class OwlCanvasView(
         removeCallbacks(repeat)
         velocity?.recycle()
         velocity = null
+        replay.clearBitmaps()
         super.onDetachedFromWindow()
     }
 
@@ -358,6 +361,10 @@ internal class OwlCanvasReplay(private val context: Context, private val program
         // An alpha-only image is a shape: color it like one.
         image.colorFilter = if (bitmap.config == Bitmap.Config.ALPHA_8) PorterDuffColorFilter(cmd.tint ?: 0xFFFFFFFF.toInt(), PorterDuff.Mode.SRC_IN) else null
         canvas.drawBitmap(bitmap, null, rect, image)
+    }
+
+    fun clearBitmaps() {
+        bitmaps.clear()
     }
 
     private fun bitmap(src: String): Bitmap? {

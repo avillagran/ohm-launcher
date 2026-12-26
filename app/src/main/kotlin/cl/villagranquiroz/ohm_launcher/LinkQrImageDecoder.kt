@@ -16,7 +16,7 @@ internal object LinkQrImageDecoder {
         return try {
             reader.decode(BinaryBitmap(HybridBinarizer(luminance)),
                 mapOf(DecodeHintType.TRY_HARDER to true)).text.takeIf {
-                it.length <= 2048 && it.startsWith("OMARCHY-LINK:1:")
+                it.length <= 2048 && LinkPairQr.hasSupportedPrefix(it)
             }
         } catch (_: com.google.zxing.ReaderException) {
             null

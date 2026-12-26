@@ -27,6 +27,7 @@ class ParticleClockView(
     private val wobble: Float = 1f,
 ) : View(context) {
     private val formatter = SimpleDateFormat(format, Locale.getDefault())
+    private val showsSeconds = format.indexOf('s') >= 0 || format.indexOf('S') >= 0
     private val grainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
     private val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = Color.WHITE
@@ -34,20 +35,51 @@ class ParticleClockView(
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
     }
     private val assignment = ParticleClockAssignment()
+    private val tickRunnable = Runnable { invalidate() }
     private var displayedText = ""
     private var forceAll = true
+    private var activeForDrawing = false
 
     init {
         contentDescription = context.getString(R.string.sand_clock)
-        // Grains sit still most of each second while sibling effects (TTFX) keep the
-        // window redrawing; a GPU layer composites them as one texture instead of
-        // re-rasterizing every circle on each of those frames.
-        setLayerType(LAYER_TYPE_HARDWARE, null)
     }
 
     fun setColor(color: Int) {
+        if (grainPaint.color == color) return
         grainPaint.color = color
         invalidate()
+    }
+
+    private fun updateDrawingLifecycle() {
+        val next = isAttachedToWindow && isShown && windowVisibility == VISIBLE
+        val layer = if (next) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
+        if (layerType != layer) setLayerType(layer, null)
+        if (next == activeForDrawing) return
+        activeForDrawing = next
+        removeCallbacks(tickRunnable)
+        if (next) invalidate()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateDrawingLifecycle()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        updateDrawingLifecycle()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        updateDrawingLifecycle()
+    }
+
+    override fun onDetachedFromWindow() {
+        activeForDrawing = false
+        removeCallbacks(tickRunnable)
+        if (layerType != LAYER_TYPE_NONE) setLayerType(LAYER_TYPE_NONE, null)
+        super.onDetachedFromWindow()
     }
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
@@ -63,6 +95,7 @@ class ParticleClockView(
         rebuildIfNeeded(now)
         var moving = false
         val seconds = now / 1000f
+        val density = resources.displayMetrics.density
         assignment.pools.forEach { pool ->
             pool.grains.forEach { grain ->
                 val dx = grain.targetX - grain.x
@@ -81,16 +114,21 @@ class ParticleClockView(
                 canvas.drawCircle(
                     grain.x,
                     grain.y,
-                    particleSize * resources.displayMetrics.density * grain.radiusScale,
+                    particleSize * density * grain.radiusScale,
                     grainPaint,
                 )
             }
         }
-        if (moving) {
-            postInvalidateDelayed(FRAME_MILLIS)
+        removeCallbacks(tickRunnable)
+        if (!activeForDrawing) return
+        val nextDelay = if (moving) {
+            FRAME_MILLIS
+        } else if (showsSeconds) {
+            (1000L - now % 1000L).coerceAtLeast(FRAME_MILLIS)
         } else {
-            postInvalidateDelayed((1000L - now % 1000L).coerceAtLeast(FRAME_MILLIS))
+            (60_000L - now % 60_000L).coerceAtLeast(FRAME_MILLIS)
         }
+        postDelayed(tickRunnable, nextDelay)
     }
 
     private fun rebuildIfNeeded(now: Long) {
@@ -122,22 +160,25 @@ class ParticleClockView(
         return text.mapIndexed { index, character ->
             val glyphWidth = max(1, ceil(widths[index].toDouble()).toInt())
             val bitmapHeight = max(1, ceil(glyphHeight.toDouble()).toInt())
-            val bitmap = Bitmap.createBitmap(glyphWidth, bitmapHeight, Bitmap.Config.ALPHA_8)
+            val bitmap = Bitmap.createBitmap(glyphWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
             val glyphCanvas = Canvas(bitmap)
             glyphCanvas.drawText(character.toString(), 0f, -metrics.ascent, maskPaint)
+            val pixels = IntArray(glyphWidth * bitmapHeight)
+            bitmap.getPixels(pixels, 0, glyphWidth, 0, 0, glyphWidth, bitmapHeight)
+            bitmap.recycle()
             val points = ArrayList<ParticleTarget>()
             var y = 0
             while (y < bitmapHeight) {
+                val rowOffset = y * glyphWidth
                 var x = 0
                 while (x < glyphWidth) {
-                    if (bitmap.getPixel(x, y) ushr 24 > 120) {
+                    if ((pixels[rowOffset + x] ushr 24) > 120) {
                         points += ParticleTarget(originX + x, originY + y)
                     }
                     x += stride
                 }
                 y += stride
             }
-            bitmap.recycle()
             ParticleGlyphSample(character.toString(), points, originX + widths[index] / 2f).also {
                 originX += widths[index]
             }

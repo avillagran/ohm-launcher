@@ -38,10 +38,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.OhmLauncher"
         android:usesCleartextTraffic="true">
-        <activity android:name=".LinkQrConnectActivity" android:exported="false" />
+        <activity android:name=".LinkQrConnectActivity" android:exported="false"
+            android:theme="@style/Theme.OhmLauncher.OmiOverlay" />
         <activity android:name=".LinkQrOmiActivity" android:exported="false"
             android:theme="@style/Theme.OhmLauncher.OmiOverlay" />
-        <activity android:name=".LinkQrScannerActivity" android:exported="false" />
         <activity android:name=".LinkQrCaptureActivity" android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -53,10 +53,13 @@
         </provider>
         <activity
             android:name=".MainActivity"
+            android:clearTaskOnLaunch="true"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode|assetsPaths"
             android:exported="true"
             android:launchMode="singleTask"
-            android:screenOrientation="unspecified">
+            android:resumeWhilePausing="true"
+            android:screenOrientation="unspecified"
+            android:stateNotNeeded="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -110,7 +113,8 @@
             android:name=".OmarchyNavigationService"
             android:exported="true"
             android:label="@string/omarchy_navigation_service_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:process=":nav">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
@@ -127,6 +131,11 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <provider
+            android:name=".OmarchyThemeProvider"
+            android:authorities="cl.villagranquiroz.ohm_launcher.theme"
+            android:exported="true"
+            android:grantUriPermissions="false" />
         <service
             android:name=".TtfxWallpaperService"
             android:exported="true"
@@ -145,6 +154,8 @@
     <queries>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
         <package android:name="com.termux" />
+        <package android:name="cl.ggup.kalme" />
+        <package android:name="com.google.android.googlequicksearchbox" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

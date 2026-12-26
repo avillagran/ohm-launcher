@@ -248,4 +248,25 @@
     <string name="world_clock_saved_locations">Zapisane lokalizacje</string>
     <string name="world_clock_remove_location">Usuń lokalizację</string>
     <string name="flux_wallpaper_choose">Wybierz tapetę telefonu i Omarchy</string>
+    <string name="left_page_title">Lewa strona (-1)</string>
+    <string name="left_page_feed">Wiadomości i wyszukiwanie (Ohm)</string>
+    <string name="left_page_google_app">Otwórz aplikację Google</string>
+    <string name="left_page_disabled">Wyłączona</string>
+    <string name="discover_search_hint">Szukaj w Google…</string>
+    <string name="discover_voice">Wyszukiwanie głosowe</string>
+    <string name="discover_refresh">Odśwież</string>
+    <string name="discover_top">Najważniejsze</string>
+    <string name="discover_local">Lokalne</string>
+    <string name="discover_tech">Technologia</string>
+    <string name="discover_business">Biznes</string>
+    <string name="discover_world">Świat</string>
+    <string name="discover_error">Nie udało się wczytać wiadomości. Sprawdź połączenie.</string>
+    <string name="discover_retry">Ponów</string>
+    <string name="discover_empty">Brak wiadomości</string>
+    <string name="discover_no_app">Żadna aplikacja nie może tego otworzyć</string>
+    <string name="discover_just_now">Przed chwilą</string>
+    <string name="discover_minutes_ago">%1$d min temu</string>
+    <string name="discover_hours_ago">%1$d godz. temu</string>
+    <string name="discover_yesterday">Wczoraj</string>
+    <string name="discover_days_ago">%1$d dni temu</string>
 </resources>

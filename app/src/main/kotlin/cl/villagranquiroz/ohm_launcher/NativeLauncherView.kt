@@ -64,7 +64,12 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     var appWidgetHostController: AndroidAppWidgetHostController? = null
     private val desktopLayer = FrameLayout(context)
     private val wallpaper = ImageView(context)
-    private val videoWallpaper = VideoView(context)
+    private var videoWallpaper: VideoView? = null
+    private var loadedWallpaperKey: String? = null
+    private var wallpaperDecodeGeneration = 0
+    private val wallpaperDecoder = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ohm-wallpaper-decode").apply { isDaemon = true }
+    }
     private val ttfx = NativeTtfxView(context)
     private val ttfxMini = TtfxMiniControlsView(context)
     private val content = WidgetGridLayout(context)
@@ -109,8 +114,19 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     private var appSearchIndex = AppSearchIndex(emptyList())
     private var appsBySearchKey: Map<String, InstalledApp> = emptyMap()
     private var plugins: Map<String, Plugin> = emptyMap()
+    private var pluginsSignature: String = ""
+    private var pluginsVersion = 0
+    private var appsVersion = 0
+    private var notificationsVersion = 0
+    private var kalmeInstalled = false
+    private var kalmeSummary: KalmeSummary? = null
+    private var kalmeVersion = 0
     private var runtimeWidgets: List<org.json.JSONObject> = emptyList()
+    private var runtimeWidgetsSignature: List<String> = emptyList()
     private var omarchyNotifications: List<OmarchyNotification> = emptyList()
+    private var lastDesktopWidgetSignature: String? = null
+    private val clockViews = mutableListOf<Pair<TextView, String>>()
+    private val clockFormatters = HashMap<String, SimpleDateFormat>()
     private var favoriteKeys: List<String> = emptyList()
     private var desktopIndex = 0
     private var drawerVisible = false
@@ -139,6 +155,8 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     private var dragSourceEdge: EdgePosition? = null
     private var orbitalMenu: OrbitalActionMenu? = null
     private var omarchyMenu: OmarchyMenuOverlay? = null
+    /** Rebuilds the application entries of the open [omarchyMenu]; null for menus without apps. */
+    private var omarchyMenuApps: (() -> List<OmarchyMenuEntry>)? = null
     private var weatherPicker: OmarchyMenuOverlay? = null
     private var weatherMap: WeatherMapOverlay? = null
     private var clockMap: ClockMapOverlay? = null
@@ -147,6 +165,8 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     private val clockMapController: ClockMapController by lazy { ClockMapController(context) }
     private var weatherMapRequestGeneration = 0
     private var themeSelector: OmarchyThemeSelectorOverlay? = null
+    private var pluginExplorer: OwlPluginExplorerOverlay? = null
+    private var widgetEditBanner: LinearLayout? = null
     private var edgeBoxSettingsMenuId: String? = null
 
     private val favoritesWriter = Executors.newSingleThreadExecutor()
@@ -163,8 +183,9 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     private val edgeBoxPickerAdapter = EdgeBoxAppPickerAdapter(context, ::updatePickerConfirmState)
     private val clockTick = object : Runnable {
         override fun run() {
-            updateClocks(this@NativeLauncherView)
-            clockHandler.postDelayed(this, 1000)
+            if (!isAttachedToWindow || windowVisibility != VISIBLE || clockViews.isEmpty()) return
+            updateClocks()
+            scheduleNextClockTick()
         }
     }
 
@@ -173,7 +194,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
      *  open overlay (e.g. the console) must be gated on this. */
     private fun overlayMenuOpen(): Boolean =
         omarchyMenu?.isOpen == true || weatherPicker?.isOpen == true ||
-            weatherMap?.parent != null || clockMap?.parent != null
+            weatherMap?.parent != null || clockMap?.parent != null || pluginExplorer != null
 
     private val gestures = GestureDetector(
         context,
@@ -204,6 +225,10 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                     return false
                 }
                 if (abs(dx) > abs(dy) && abs(dx) > 80f) {
+                    if (dx > 0 && desktopIndex == 0) {
+                        openLeftPage(dx, first)
+                        return true
+                    }
                     showDesktop(desktopIndex + if (dx < 0) 1 else -1)
                     return true
                 }
@@ -269,8 +294,6 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         addView(desktopLayer, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         wallpaper.scaleType = ImageView.ScaleType.CENTER_CROP
         desktopLayer.addView(wallpaper, LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        desktopLayer.addView(videoWallpaper, LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        videoWallpaper.visibility = GONE
         desktopLayer.addView(ttfx, LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         content.setPadding(dp(18), dp(52), dp(18), dp(110))
@@ -327,16 +350,17 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
             true
         }
         isLongClickable = true
-        clockHandler.post(clockTick)
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val omi = omiWidget
-        if (event.actionMasked == MotionEvent.ACTION_DOWN)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             omiTouchSequence = omi != null && pointInside(omi, event.rawX, event.rawY)
+            leftPageTouchSequence = leftPage?.isOpen == true
+        }
         val routeLauncherGestures = LauncherGestureGate.routeToDesktop(
             widgetEditing = widgetEditing,
-            selectorVisible = themeSelector != null,
+            selectorVisible = themeSelector != null || pluginExplorer != null || leftPageTouchSequence,
             modalInputVisible = (0 until childCount).any { getChildAt(it) is FluxTouchpadView },
         )
         // Touches that start on Omi belong to the widget (drag or tap), never
@@ -536,7 +560,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         config = value.copy(favorites = resolvedFavorites)
         favoriteKeys = resolvedFavorites
         desktopIndex = desktopIndex.coerceIn(0, value.desktops.lastIndex.coerceAtLeast(0))
-        appAdapter.submit(apps, favoriteKeys)
+        submitDrawerApps()
         renderFavorites()
         renderEdgeBoxes()
         renderDesktop()
@@ -574,6 +598,8 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         ttfx.submitTheme(omarchyTheme)
         ttfxMini.submitTheme()
         applyThemeChrome()
+        leftPage?.applyTheme()
+        if (value.leftPageMode != LeftPageMode.OHM_FEED) closeLeftPage()
         applyFavoriteBarSettings()
         applyCommandBarSettings(forceFromSetting = true)
         renderFavorites(updateVisibility = !barModeChanged)
@@ -590,8 +616,12 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         }
     }
 
-    fun submitApps(value: List<InstalledApp>) {
+    /** [changedPackages] were installed, updated or removed, so their visible icons are stale. */
+    fun submitApps(value: List<InstalledApp>, changedPackages: Set<String> = emptySet()) {
+        val iconsChanged = value.any { it.packageName in changedPackages }
+        if (value == apps && !iconsChanged) return
         apps = value
+        appsVersion++
         val searchable = value.map { app ->
             SearchableApp(
                 key = "${app.packageName}/${app.activityName}",
@@ -601,31 +631,63 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         }
         appSearchIndex = AppSearchIndex(searchable)
         appsBySearchKey = value.associateBy { "${it.packageName}/${it.activityName}" }
-        appAdapter.submit(value, favoriteKeys)
+        submitDrawerApps(iconsChanged)
+        if (commandResults.visibility == VISIBLE && commandInput.text.isNotBlank()) {
+            updateCommandSearch(commandInput.text.toString())
+        }
+        omarchyMenuApps?.let { entries -> omarchyMenu?.refreshAppEntries(entries) }
         renderFavorites()
         renderEdgeBoxes()
-        renderDesktop()
+        if (currentDesktopHasWidgetType("apps_grid")) renderDesktop()
     }
 
     fun submitPlugins(value: List<Plugin>) {
+        val signature = value.joinToString("\u0000") {
+            "${it.id}|${it.folder.absolutePath}|${it.isValid}|${it.kinds.joinToString(",")}|${it.manifest?.version.orEmpty()}"
+        }
+        if (signature == pluginsSignature && plugins.isNotEmpty() == value.isNotEmpty()) return
+        pluginsSignature = signature
+        pluginsVersion++
         plugins = value.associateBy(Plugin::id)
         renderEdgeBoxes()
-        renderDesktop()
+        if (currentDesktopHasWidgetType("plugin_widget")) renderDesktop()
     }
 
     fun submitRuntimeWidgets(value: List<org.json.JSONObject>) {
+        val signature = value.map(org.json.JSONObject::toString)
+        if (signature == runtimeWidgetsSignature) return
+        runtimeWidgetsSignature = signature
         runtimeWidgets = value
         renderDesktop()
     }
 
     fun submitNotifications(value: List<OmarchyNotification>) {
+        if (value == omarchyNotifications) return
         omarchyNotifications = value
-        renderDesktop()
+        notificationsVersion++
+        if (currentDesktopHasWidgetType("omarchy_notify")) renderDesktop()
+    }
+
+    fun submitKalmeState(installed: Boolean, summary: KalmeSummary?) {
+        if (installed == kalmeInstalled && summary == kalmeSummary) return
+        kalmeInstalled = installed
+        kalmeSummary = summary
+        kalmeVersion++
+        if (currentDesktopHasWidgetType(OhmKalmeContract.WIDGET_TYPE)) renderDesktop()
+    }
+
+    private fun currentDesktopHasWidgetType(type: String): Boolean {
+        val desktop = config.desktops.getOrNull(desktopIndex) ?: return false
+        return desktop.widgets.any { it.type == type } ||
+            runtimeWidgets.any { it.optString("type") == type }
     }
 
     private var omiWidget: OmiWidgetView? = null
     private var omiPending = 0
     private var omiTouchSequence = false
+    private var leftPage: DiscoverFeedView? = null
+    /** Latched on ACTION_DOWN: the swipe that closes the page must not also reach the desktop pager. */
+    private var leftPageTouchSequence = false
 
     /** Mounts Omi once; badge visibility/count update in place. Omi is the
      * in-launcher entry for o3 work notifications: present unless disabled, freely
@@ -670,6 +732,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         ).also { created ->
             omiWidget = created
             addView(created, LayoutParams(dp(76), dp(76)))
+            if (leftPage?.isOpen == true) created.visibility = INVISIBLE
         }
         widget.submit(omiNow.badgeStyle, count.coerceAtLeast(0))
         val placementRequest = widget.requestPlacementRestore()
@@ -721,13 +784,19 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     private fun setWidgetEditing(enabled: Boolean) {
         if (widgetEditing == enabled) return
         widgetEditing = enabled
-        renderDesktop()
+        val lineColor = alphaColor(themeColor("foreground", Color.WHITE), 0x24)
+        val accent = themeColor("accent", 0xFF66E0FF.toInt())
+        val error = themeColor("urgent", 0xFFF7768E.toInt())
+        content.setGridOverlayVisible(enabled, lineColor, accent, error)
         if (enabled) {
+            showWidgetEditBanner()
+            title.visibility = GONE
             edgeLayer.visibility = GONE
             ttfxMini.visibility = GONE
             favorites.visibility = GONE
             commandContainer.visibility = GONE
         } else {
+            hideWidgetEditBanner()
             edgeLayer.visibility = GONE
             ttfxMini.submit(config.desktops[desktopIndex].ttfx)
             commandContainer.visibility = VISIBLE
@@ -735,6 +804,53 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
             applyCommandBarSettings()
             applyOmarchyBarMode()
         }
+        renderDesktop()
+    }
+
+    private fun showWidgetEditBanner() {
+        hideWidgetEditBanner()
+        val accent = themeColor("accent", 0xFF66E0FF.toInt())
+        val fg = themeColor("foreground", Color.WHITE)
+        val bg = alphaColor(themeColor("dark_background", 0xFF16161E.toInt()), 0xE6)
+        val banner = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(8), dp(10), dp(8))
+            elevation = dp(20).toFloat()
+            background = rounded(bg, dp(12).toFloat(), alphaColor(accent, 0xCC))
+            addView(
+                TextView(context).apply {
+                    text = "Arrastra o redimensiona"
+                    typeface = Typeface.MONOSPACE
+                    textSize = 12f
+                    setTextColor(fg)
+                },
+                LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(12) },
+            )
+            addView(
+                TextView(context).apply {
+                    text = "Listo"
+                    typeface = Typeface.MONOSPACE
+                    textSize = 12f
+                    setTextColor(accent)
+                    setPadding(dp(12), dp(5), dp(12), dp(5))
+                    background = rounded(alphaColor(accent, 0x26), dp(8).toFloat(), accent)
+                    setOnClickListener { setWidgetEditing(false) }
+                },
+            )
+        }
+        widgetEditBanner = banner
+        desktopLayer.addView(
+            banner,
+            LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = dp(38)
+            },
+        )
+    }
+
+    private fun hideWidgetEditBanner() {
+        widgetEditBanner?.let { desktopLayer.removeView(it) }
+        widgetEditBanner = null
     }
 
     private fun showDesktop(index: Int) {
@@ -761,52 +877,29 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         title.animate().translationX(-entryDirection * width * .12f).alpha(0f).setDuration(95).start()
     }
 
-    private fun renderDesktop() {
+    private fun renderDesktop(forceWidgets: Boolean = false) {
         if (config.desktops.isEmpty()) return
         val desktop = config.desktops[desktopIndex]
         desktopLayer.setBackgroundColor(
             themeColor("background", parseColor(desktop.background, 0xFF0B0F14.toInt())),
         )
-        if (desktop.backgroundImage.isBlank()) {
-            wallpaper.visibility = GONE
-            wallpaper.setImageDrawable(null)
-            videoWallpaper.stopPlayback()
-            videoWallpaper.visibility = GONE
-        } else {
-            val uri = Uri.parse(desktop.backgroundImage).let { parsed ->
-                if (parsed.scheme == null) Uri.fromFile(java.io.File(desktop.backgroundImage)) else parsed
-            }
-            val extension = uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()
-            if (extension in VIDEO_BACKGROUND_EXTENSIONS) {
-                wallpaper.visibility = GONE
-                wallpaper.setImageDrawable(null)
-                if (videoWallpaper.tag != uri.toString()) {
-                    videoWallpaper.tag = uri.toString()
-                    videoWallpaper.setVideoURI(uri)
-                    videoWallpaper.setOnPreparedListener { player ->
-                        player.isLooping = true
-                        videoWallpaper.start()
-                    }
-                } else if (!videoWallpaper.isPlaying) {
-                    videoWallpaper.start()
-                }
-                videoWallpaper.visibility = VISIBLE
-            } else {
-                videoWallpaper.stopPlayback()
-                videoWallpaper.visibility = GONE
-                videoWallpaper.tag = null
-                wallpaper.setImageURI(uri)
-                wallpaper.visibility = VISIBLE
-            }
-        }
+        updateWallpaper(desktop.backgroundImage)
         ttfx.submit(desktop.ttfx)
         ttfxMini.submit(desktop.ttfx)
         val desktopTitle = DesktopTitlePolicy.text(desktop.name, desktopIndex, config.desktops.size)
-        title.text = desktopTitle.orEmpty()
-        title.visibility = if (desktopTitle == null) GONE else VISIBLE
+        val desiredTitle = desktopTitle.orEmpty()
+        if (title.text?.toString() != desiredTitle) title.text = desiredTitle
+        val desiredTitleVisibility = if (desktopTitle == null || widgetEditing) GONE else VISIBLE
+        if (title.visibility != desiredTitleVisibility) title.visibility = desiredTitleVisibility
+
+        val signature = desktopWidgetsSignature(desktop)
+        if (!forceWidgets && signature == lastDesktopWidgetSignature) return
+        lastDesktopWidgetSignature = signature
+
         content.configureGrid(desktop.gridColumns, desktop.gridRows)
+        clockViews.clear()
         content.removeAllViews()
-        desktop.widgets.forEachIndexed { index, node -> content.addWidget(renderEditableWidget(node, index), node) }
+        desktop.widgets.forEachIndexed { index, node -> content.addWidget(renderEditableWidget(node, index), node, index) }
         runtimeWidgets.forEach { raw ->
             content.addCentered(renderWidget(WidgetNode(raw.optString("type", "container"), raw)))
         }
@@ -819,7 +912,148 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                 addView(label(context.getString(R.string.swipe_for_apps), 13f, alphaColor(desktopText, 0xAA)))
             })
         }
+        scheduleNextClockTick()
     }
+
+    private fun desktopWidgetsSignature(desktop: DesktopConfig): String {
+        val hasPlugin = desktop.widgets.any { it.type == "plugin_widget" } ||
+            runtimeWidgets.any { it.optString("type") == "plugin_widget" }
+        val hasNotify = desktop.widgets.any { it.type == "omarchy_notify" } ||
+            runtimeWidgets.any { it.optString("type") == "omarchy_notify" }
+        val hasApps = desktop.widgets.any { it.type == "apps_grid" } ||
+            runtimeWidgets.any { it.optString("type") == "apps_grid" }
+        val hasKalme = desktop.widgets.any { it.type == OhmKalmeContract.WIDGET_TYPE } ||
+            runtimeWidgets.any { it.optString("type") == OhmKalmeContract.WIDGET_TYPE }
+        return buildString {
+            append(desktopIndex).append('|')
+            append(desktop.gridColumns).append('x').append(desktop.gridRows).append('|')
+            append(widgetEditing).append('|').append(settings.showTapBoxes).append('|')
+            append(widgetTextColor(themeColor("desktop_text", themeColor("accent", 0xFFBDEFFF.toInt())))).append('|')
+            append(themeColor("accent", 0xFF66E0FF.toInt())).append('|')
+            append(themeColor("foreground", Color.WHITE)).append('|')
+            append(themeColor("muted", 0xFF74869A.toInt())).append('|')
+            append(themeColor("lighter_background", 0xFF151D26.toInt())).append('|')
+            append(themeColor("background", 0xFF0B0F14.toInt())).append('|')
+            append(themeColor("dark_background", 0xFF141B22.toInt())).append('|')
+            append(themeColor("surface", 0xFF151D26.toInt())).append('|')
+            append(themeColor("red", 0xFFF7768E.toInt())).append('|')
+            append(themeColor("green", 0xFF9ECE6A.toInt())).append('|')
+            append(themeColor("urgent", 0xFFF7768E.toInt())).append('|')
+            append(omarchyTheme?.hasSquareCorners == true).append('|')
+            if (hasPlugin) append("p=").append(pluginsVersion).append('|')
+            if (hasNotify) append("n=").append(notificationsVersion).append('|')
+            if (hasApps) append("a=").append(appsVersion).append('|')
+            if (hasKalme) append("k=").append(kalmeVersion).append('|')
+            desktop.widgets.forEach { append(it.raw.toString()).append('\u001E') }
+            append('\u001D')
+            runtimeWidgets.forEach { append(it.toString()).append('\u001E') }
+        }
+    }
+
+    private fun ensureVideoWallpaper(): VideoView {
+        videoWallpaper?.let { return it }
+        val created = VideoView(context)
+        val insertIndex = (desktopLayer.indexOfChild(wallpaper) + 1).coerceAtLeast(0)
+        desktopLayer.addView(created, insertIndex, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        videoWallpaper = created
+        return created
+    }
+
+    private fun releaseVideoWallpaper() {
+        val current = videoWallpaper ?: return
+        runCatching { current.stopPlayback() }
+        current.tag = null
+        desktopLayer.removeView(current)
+        videoWallpaper = null
+    }
+
+    private fun updateWallpaper(backgroundImage: String) {
+        if (backgroundImage.isBlank()) {
+            loadedWallpaperKey = null
+            wallpaperDecodeGeneration++
+            wallpaper.visibility = GONE
+            wallpaper.setImageDrawable(null)
+            releaseVideoWallpaper()
+            return
+        }
+        val uri = Uri.parse(backgroundImage).let { parsed ->
+            if (parsed.scheme == null) Uri.fromFile(java.io.File(backgroundImage)) else parsed
+        }
+        val extension = uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()
+        if (extension in VIDEO_BACKGROUND_EXTENSIONS) {
+            loadedWallpaperKey = null
+            wallpaperDecodeGeneration++
+            wallpaper.visibility = GONE
+            wallpaper.setImageDrawable(null)
+            val playerView = ensureVideoWallpaper()
+            if (playerView.tag != uri.toString()) {
+                playerView.tag = uri.toString()
+                playerView.setVideoURI(uri)
+                playerView.setOnPreparedListener { player ->
+                    player.isLooping = true
+                    if (windowVisibility == VISIBLE) playerView.start()
+                }
+            } else if (windowVisibility == VISIBLE && !playerView.isPlaying) {
+                playerView.start()
+            }
+            playerView.visibility = VISIBLE
+            return
+        }
+        releaseVideoWallpaper()
+        val key = uri.toString()
+        if (loadedWallpaperKey == key && wallpaper.visibility == VISIBLE && wallpaper.drawable != null) {
+            return
+        }
+        loadedWallpaperKey = key
+        val generation = ++wallpaperDecodeGeneration
+        val targetW = (width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels).coerceAtLeast(1)
+        val targetH = (height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).coerceAtLeast(1)
+        wallpaper.visibility = VISIBLE
+        if (wallpaperDecoder.isShutdown) return
+        wallpaperDecoder.execute {
+            val bitmap = decodeWallpaperSampled(uri, targetW, targetH)
+            post {
+                if (generation != wallpaperDecodeGeneration || loadedWallpaperKey != key || !isAttachedToWindow) {
+                    bitmap?.recycle()
+                    return@post
+                }
+                if (bitmap != null) {
+                    wallpaper.setImageBitmap(bitmap)
+                } else {
+                    wallpaper.setImageURI(uri)
+                }
+                wallpaper.visibility = VISIBLE
+            }
+        }
+    }
+
+    private fun decodeWallpaperSampled(uri: Uri, targetW: Int, targetH: Int): android.graphics.Bitmap? = runCatching {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val isFile = uri.scheme == "file" && !uri.path.isNullOrBlank()
+        if (isFile) {
+            android.graphics.BitmapFactory.decodeFile(uri.path, bounds)
+        } else {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                android.graphics.BitmapFactory.decodeStream(stream, null, bounds)
+            }
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= targetW && bounds.outHeight / (sample * 2) >= targetH) {
+            sample *= 2
+        }
+        val options = android.graphics.BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+        }
+        if (isFile) {
+            android.graphics.BitmapFactory.decodeFile(uri.path, options)
+        } else {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                android.graphics.BitmapFactory.decodeStream(stream, null, options)
+            }
+        }
+    }.getOrNull()
 
     private fun renderWidget(node: WidgetNode): View = when (node.type) {
         "clock" -> {
@@ -867,25 +1101,28 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         "apps_grid" -> appStrip(apps.take(node.raw.optInt("limit", 8)))
         "plugin_widget" -> renderPlugin(node.raw.optString("pluginId"))
         "owl_widget" -> OwlWidgetView(context, node.raw.optString("widgetId"), node.width, node.height) { role ->
-            themeColor(role, when (role) {
-                "accent" -> 0xFF7AA2F7.toInt()
-                "muted" -> 0xFF74869A.toInt()
-                "surface", "background" -> 0xFF151D26.toInt()
-                "red" -> 0xFFF7768E.toInt()
-                "green" -> 0xFF9ECE6A.toInt()
-                else -> widgetTextColor(themeColor("foreground", Color.WHITE))
-            })
+            OmarchyUiTheme.owlColor(role)
         }
         "system_widget" -> renderSystemWidget(node.raw)
-        "herdr" -> OmiAvatarView(
-            context,
-            themeColor("accent", 0xFF66E0FF.toInt()),
-            themeColor("foreground", 0xFFC0CAF5.toInt()),
-            themeColor("urgent", 0xFFF7768E.toInt()),
-        ).apply {
-            minimumWidth = dp(52); minimumHeight = dp(52)
-            contentDescription = "Omi · o3"
-            setOnClickListener { (context as? MainActivity)?.showOmiNotifications() }
+        OhmKalmeContract.WIDGET_TYPE -> KalmeDesktopWidgetView(
+            context = context,
+            installed = kalmeInstalled,
+            summary = kalmeSummary,
+            onAction = { action -> (context as? MainActivity)?.openKalme(action) },
+        )
+        "herdr" -> if (!OmiFeaturePolicy.ENABLED) {
+            Space(context)
+        } else {
+            OmiAvatarView(
+                context,
+                themeColor("accent", 0xFF66E0FF.toInt()),
+                themeColor("foreground", 0xFFC0CAF5.toInt()),
+                themeColor("urgent", 0xFFF7768E.toInt()),
+            ).apply {
+                minimumWidth = dp(52); minimumHeight = dp(52)
+                contentDescription = "Omi · o3"
+                setOnClickListener { (context as? MainActivity)?.showOmiNotifications() }
+            }
         }
         "omarchy_notify" -> OmarchyNotifyView(
             context = context,
@@ -903,29 +1140,44 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         else -> label(node.raw.optString("text", node.type), 14f, 0xFF9FB3C8.toInt())
     }
 
+    private fun currentDesktopWidgetRects(): List<WidgetGridRect> =
+        config.desktops.getOrNull(desktopIndex)?.widgets.orEmpty().map { node ->
+            val w = if (node.raw.has("w")) node.width else node.span ?: node.width
+            WidgetGridRect(node.x, node.y, w.coerceAtLeast(1), node.height.coerceAtLeast(1))
+        }
+
     private fun renderEditableWidget(node: WidgetNode, index: Int): View {
-        val wrapper = FrameLayout(context)
+        val wrapper: FrameLayout = if (widgetEditing) {
+            FrameLayout(context)
+        } else {
+            WidgetLongPressHost(context) {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                setWidgetEditing(true)
+            }
+        }
         val child = renderWidget(node)
         val dimension = if (node.type in setOf("owl_widget", "system_widget")) MATCH_PARENT else WRAP_CONTENT
         wrapper.addView(child, LayoutParams(dimension, dimension, Gravity.CENTER))
-        val startDrag = View.OnLongClickListener {
-            wrapper.startDragAndDrop(
-                ClipData.newPlainText("ohm-widget", index.toString()),
-                View.DragShadowBuilder(wrapper),
-                WidgetDrag(index),
-                0,
-            )
+        val enterEditMode = View.OnLongClickListener {
+            wrapper.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            setWidgetEditing(true)
+            true
         }
         if (widgetEditing) {
             val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
             var downRawX = 0f
             var downRawY = 0f
             var dragging = false
+            var originalRects: List<WidgetGridRect> = emptyList()
+            var lastResolution: WidgetGridCollision.MoveResolution? = null
+            var lastGhost: WidgetGridRect? = null
+            val widgetW = (if (node.raw.has("w")) node.width else node.span ?: node.width).coerceAtLeast(1)
+            val widgetH = node.height.coerceAtLeast(1)
             val overlay = View(context).apply {
                 contentDescription = context.getString(R.string.move_widget)
                 isClickable = true
                 background = rounded(
-                    alphaColor(themeColor("lighter_background", 0xFF151D26.toInt()), 0x22),
+                    alphaColor(themeColor("lighter_background", 0xFF151D26.toInt()), 0x26),
                     dp(8).toFloat(),
                     themeColor("accent", 0xFF66E0FF.toInt()),
                 )
@@ -935,6 +1187,9 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                             downRawX = event.rawX
                             downRawY = event.rawY
                             dragging = false
+                            originalRects = currentDesktopWidgetRects()
+                            lastResolution = null
+                            lastGhost = null
                             wrapper.bringToFront()
                             true
                         }
@@ -943,40 +1198,84 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                             val deltaY = event.rawY - downRawY
                             if (!dragging && kotlin.math.hypot(deltaX.toDouble(), deltaY.toDouble()) >= touchSlop) {
                                 dragging = true
+                                wrapper.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                wrapper.animate().scaleX(1.03f).scaleY(1.03f).alpha(0.92f).setDuration(90).start()
+                                wrapper.elevation = dp(12).toFloat()
                             }
-                            if (dragging) {
-                                wrapper.translationX = deltaX.coerceIn(
-                                    -wrapper.left.toFloat(),
-                                    (content.width - wrapper.right).toFloat(),
+                            if (dragging && index in originalRects.indices) {
+                                val minTx = (content.paddingLeft - wrapper.left).toFloat()
+                                val maxTx = (content.width - content.paddingRight - wrapper.right).toFloat()
+                                val minTy = (content.paddingTop - wrapper.top).toFloat()
+                                val maxTy = (content.height - content.paddingBottom - wrapper.bottom).toFloat()
+                                val tx = deltaX.coerceIn(minOf(minTx, maxTx), maxOf(minTx, maxTx))
+                                val ty = deltaY.coerceIn(minOf(minTy, maxTy), maxOf(minTy, maxTy))
+                                wrapper.translationX = tx
+                                wrapper.translationY = ty
+                                val desiredCell = content.snappedMovedCell(wrapper, tx, ty, widgetW, widgetH)
+                                val resolution = WidgetGridCollision.resolveMove(
+                                    movingIndex = index,
+                                    desiredCell = desiredCell,
+                                    widgets = originalRects,
+                                    columns = content.columns,
+                                    rows = content.rows,
                                 )
-                                wrapper.translationY = deltaY.coerceIn(
-                                    -wrapper.top.toFloat(),
-                                    (content.height - wrapper.bottom).toFloat(),
-                                )
+                                lastResolution = resolution
+                                if (resolution.targetRect != lastGhost) {
+                                    if (lastGhost != null) {
+                                        wrapper.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    }
+                                    lastGhost = resolution.targetRect
+                                }
+                                content.setDropGhost(resolution.targetRect, resolution.valid)
+                                val previewMap = originalRects.indices.associateWith { i ->
+                                    resolution.layout[i] ?: originalRects[i]
+                                }
+                                content.previewWidgetIndices(previewMap, excludeIndex = index)
                             }
                             true
                         }
                         MotionEvent.ACTION_UP -> {
+                            wrapper.animate().cancel()
+                            wrapper.scaleX = 1f
+                            wrapper.scaleY = 1f
+                            wrapper.alpha = 1f
+                            wrapper.elevation = 0f
+                            wrapper.translationX = 0f
+                            wrapper.translationY = 0f
+                            content.setDropGhost(null)
                             if (dragging) {
-                                val cell = content.movedCell(wrapper, wrapper.translationX, wrapper.translationY)
-                                wrapper.translationX = 0f
-                                wrapper.translationY = 0f
-                                (context as? MainActivity)?.moveDesktopWidget(
-                                    desktopIndex,
-                                    index,
-                                    cell.column,
-                                    cell.row,
-                                )
+                                val resolution = lastResolution
+                                if (resolution != null && resolution.valid && resolution.layout.isNotEmpty()) {
+                                    (context as? MainActivity)?.applyDesktopWidgetLayout(
+                                        desktopIndex,
+                                        resolution.layout,
+                                    )
+                                } else if (originalRects.isNotEmpty()) {
+                                    content.previewWidgetIndices(originalRects.indices.associateWith { originalRects[it] })
+                                }
                             } else {
                                 (context as? MainActivity)?.showWidgetMenu(desktopIndex, index)
                             }
                             dragging = false
+                            lastResolution = null
+                            lastGhost = null
                             true
                         }
                         MotionEvent.ACTION_CANCEL -> {
+                            wrapper.animate().cancel()
+                            wrapper.scaleX = 1f
+                            wrapper.scaleY = 1f
+                            wrapper.alpha = 1f
+                            wrapper.elevation = 0f
                             wrapper.translationX = 0f
                             wrapper.translationY = 0f
+                            content.setDropGhost(null)
+                            if (originalRects.isNotEmpty()) {
+                                content.previewWidgetIndices(originalRects.indices.associateWith { originalRects[it] })
+                            }
                             dragging = false
+                            lastResolution = null
+                            lastGhost = null
                             true
                         }
                         else -> true
@@ -989,8 +1288,8 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
             addResizeHandle(wrapper, node, index, ResizeCorner.BOTTOM_LEFT, Gravity.BOTTOM or Gravity.START)
             addResizeHandle(wrapper, node, index, ResizeCorner.BOTTOM_RIGHT, Gravity.BOTTOM or Gravity.END)
         } else {
-            wrapper.setOnLongClickListener(startDrag)
-            child.setOnLongClickListener(startDrag)
+            wrapper.setOnLongClickListener(enterEditMode)
+            child.setOnLongClickListener(enterEditMode)
             if (node.raw.optString("pluginId") == WEATHER_PLUGIN_ID) {
                 // GestureDetector handles fast double-taps and long-press drag;
                 // a manual second-chance window covers slower human double-taps
@@ -1079,29 +1378,36 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     ) {
         var downRawX = 0f
         var downRawY = 0f
-        var preview = WidgetGridRect(node.x, node.y, node.width, node.height)
-        val original = preview
+        val widgetW = (if (node.raw.has("w")) node.width else node.span ?: node.width).coerceAtLeast(1)
+        val original = WidgetGridRect(node.x, node.y, widgetW, node.height.coerceAtLeast(1))
+        var preview = original
+        var allRects: List<WidgetGridRect> = emptyList()
         val label = when (corner) {
             ResizeCorner.TOP_LEFT -> "Redimensionar arriba izquierda"
             ResizeCorner.TOP_RIGHT -> "Redimensionar arriba derecha"
             ResizeCorner.BOTTOM_LEFT -> "Redimensionar abajo izquierda"
             ResizeCorner.BOTTOM_RIGHT -> "Redimensionar abajo derecha"
         }
-        val handle = View(context).apply {
+        val handle = FrameLayout(context).apply {
             contentDescription = label
             isClickable = true
-            background = rounded(
-                themeColor("accent", 0xFF66E0FF.toInt()),
-                dp(14).toFloat(),
-                themeColor("bright_foreground", Color.WHITE),
-            )
+            val dot = View(context).apply {
+                background = rounded(
+                    themeColor("accent", 0xFF66E0FF.toInt()),
+                    dp(9).toFloat(),
+                    themeColor("bright_foreground", Color.WHITE),
+                )
+            }
+            addView(dot, LayoutParams(dp(18), dp(18), Gravity.CENTER))
             setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         downRawX = event.rawX
                         downRawY = event.rawY
                         preview = original
+                        allRects = currentDesktopWidgetRects()
                         wrapper.bringToFront()
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         true
                     }
                     MotionEvent.ACTION_MOVE -> {
@@ -1109,7 +1415,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                             content.columns).coerceAtLeast(1f)
                         val cellHeight = ((content.height - content.paddingTop - content.paddingBottom).toFloat() /
                             content.rows).coerceAtLeast(1f)
-                        preview = WidgetResizeGeometry.resize(
+                        val proposed = WidgetResizeGeometry.resize(
                             original,
                             corner,
                             ((event.rawX - downRawX) / cellWidth).roundToInt(),
@@ -1117,16 +1423,35 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                             content.columns,
                             content.rows,
                         )
-                        content.previewWidget(wrapper, preview)
+                        val resolved = if (index in allRects.indices) {
+                            WidgetGridCollision.resolveResize(
+                                index = index,
+                                original = original,
+                                proposed = proposed,
+                                widgets = allRects,
+                                columns = content.columns,
+                                rows = content.rows,
+                            )
+                        } else {
+                            proposed
+                        }
+                        if (resolved != preview) {
+                            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            preview = resolved
+                            content.previewWidget(wrapper, preview)
+                        }
+                        content.setDropGhost(preview, valid = resolved == proposed)
                         true
                     }
                     MotionEvent.ACTION_UP -> {
+                        content.setDropGhost(null)
                         if (preview != original) {
                             (context as? MainActivity)?.resizeDesktopWidget(desktopIndex, index, preview)
                         }
                         true
                     }
                     MotionEvent.ACTION_CANCEL -> {
+                        content.setDropGhost(null)
                         content.previewWidget(wrapper, original)
                         preview = original
                         true
@@ -1135,7 +1460,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                 }
             }
         }
-        wrapper.addView(handle, LayoutParams(dp(28), dp(28), gravity))
+        wrapper.addView(handle, LayoutParams(dp(36), dp(36), gravity))
     }
 
     private fun handleWidgetDrag(event: DragEvent): Boolean {
@@ -1143,9 +1468,22 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         if (event.action != DragEvent.ACTION_DROP) return true
         val cell = content.cellAt(event.x, event.y)
         val activity = context as? MainActivity ?: return true
+        val rects = currentDesktopWidgetRects()
         val widget = config.desktops.getOrNull(desktopIndex)?.widgets?.getOrNull(drag.widgetIndex)
-        if (widget?.x == cell.column && widget.y == cell.row) activity.showWidgetMenu(desktopIndex, drag.widgetIndex)
-        else activity.moveDesktopWidget(desktopIndex, drag.widgetIndex, cell.column, cell.row)
+        if (widget?.x == cell.column && widget.y == cell.row) {
+            activity.showWidgetMenu(desktopIndex, drag.widgetIndex)
+        } else if (drag.widgetIndex in rects.indices) {
+            val resolution = WidgetGridCollision.resolveMove(
+                movingIndex = drag.widgetIndex,
+                desiredCell = cell,
+                widgets = rects,
+                columns = content.columns,
+                rows = content.rows,
+            )
+            if (resolution.valid && resolution.layout.isNotEmpty()) {
+                activity.applyDesktopWidgetLayout(desktopIndex, resolution.layout)
+            }
+        }
         return true
     }
 
@@ -1164,12 +1502,15 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                         values["Color"] = mapOf(
                             "foreground" to qmlColor(widgetTextColor(themeColor("foreground", Color.WHITE))),
                             "muted" to qmlColor(
-                                themeColor("muted", alphaColor(themeColor("foreground", Color.WHITE), 0xB2)),
+                                OmarchyUiTheme.readableMuted(
+                                    themeColor("background", Color.BLACK),
+                                    widgetTextColor(themeColor("foreground", Color.WHITE)),
+                                ),
                             ),
                             "accent" to qmlColor(widgetTextColor(themeColor("accent", 0xFF66E0FF.toInt()))),
-                            "surface" to qmlColor(themeColor("lighter_background", themeColor("background", Color.BLACK))),
+                            "surface" to qmlColor(OmarchyUiTheme.surfaceColor(Color.BLACK)),
                         )
-                        weatherController.refreshIfStale { post { renderDesktop() } }
+                        weatherController.refreshIfStale { post { renderDesktop(forceWidgets = true) } }
                     }
                 } else {
                     emptyMap()
@@ -1246,21 +1587,56 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         view.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
         view.tag = ClockViewTag(format)
         view.text = formatClock(format)
+        clockViews.add(view to format)
     }
 
+    private fun updateClocks() {
+        val now = Date()
+        clockViews.forEach { (view, pattern) ->
+            val formatted = formatClock(pattern, now)
+            if (view.text?.toString() != formatted) {
+                view.text = formatted
+            }
+        }
+    }
 
     private fun updateClocks(group: ViewGroup) {
+        val now = Date()
         for (index in 0 until group.childCount) {
             when (val child = group.getChildAt(index)) {
-                is TextView -> (child.tag as? ClockViewTag)?.let { child.text = formatClock(it.format) }
+                is TextView -> (child.tag as? ClockViewTag)?.let {
+                    val formatted = formatClock(it.format, now)
+                    if (child.text?.toString() != formatted) child.text = formatted
+                }
                 is ViewGroup -> updateClocks(child)
             }
         }
     }
 
-    private fun formatClock(pattern: String): String = runCatching {
-        SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
-    }.getOrElse { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
+    private fun scheduleNextClockTick() {
+        clockHandler.removeCallbacks(clockTick)
+        if (!isAttachedToWindow || windowVisibility != VISIBLE || clockViews.isEmpty()) return
+        val showsSeconds = clockViews.any { (_, pattern) ->
+            pattern.indexOf('s') >= 0 || pattern.indexOf('S') >= 0
+        }
+        val now = System.currentTimeMillis()
+        val delay = if (showsSeconds) {
+            (1000L - now % 1000L).coerceAtLeast(16L)
+        } else {
+            (60_000L - now % 60_000L).coerceAtLeast(16L)
+        }
+        clockHandler.postDelayed(clockTick, delay)
+    }
+
+    private fun formatClock(pattern: String, date: Date = Date()): String {
+        val locale = Locale.getDefault()
+        val key = "$pattern|${locale.toLanguageTag()}"
+        val formatter = clockFormatters.getOrPut(key) {
+            runCatching { SimpleDateFormat(pattern, locale) }
+                .getOrElse { SimpleDateFormat("HH:mm", locale) }
+        }
+        return formatter.format(date)
+    }
 
     private fun renderFavorites(updateVisibility: Boolean = true) {
         favorites.removeAllViews()
@@ -2111,9 +2487,8 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                     commandInput.text.clear()
                 }
             }
-            val rowIcon = ImageView(context).apply {
-                setImageDrawable(AppCatalog.icon(context, app))
-            }
+            val rowIcon = ImageView(context)
+            DrawerIconLoader.bind(context, rowIcon, app)
             row.addView(
                 AppIconWithBadge.wrap(context, rowIcon, app.packageName, iconSizeDp = 36).root,
                 LinearLayout.LayoutParams(dp(36), dp(36)),
@@ -2438,6 +2813,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     }
 
     fun handleBackPressed(): Boolean {
+        pluginExplorer?.let { return it.handleBack() }
         if (WidgetEditExitPolicy.consumeBack(widgetEditing)) {
             orbitalMenu?.close()
             setWidgetEditing(false)
@@ -2468,7 +2844,44 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
             showDrawer(false)
             return true
         }
-        return false
+        return closeLeftPage()
+    }
+
+    /** Handles a rightward fling on the first desktop, which has no desktop to its left. */
+    private fun openLeftPage(dx: Float, down: MotionEvent) {
+        val blocked = widgetEditing || drawerVisible || edgeBoxAppSelection != null || orbitalMenu != null ||
+            omarchyMenu != null || overlayMenuOpen() ||
+            // Horizontal drags that scroll or adjust one of the launcher's own controls.
+            pointInside(commandContainer, down.rawX, down.rawY) || pointInside(ttfxMini, down.rawX, down.rawY)
+        when (LeftPagePolicy.onSwipe(dx, desktopIndex, settings.leftPageMode, blocked)) {
+            LeftPageAction.NONE -> Unit
+            LeftPageAction.OPEN_GOOGLE_APP ->
+                if (!LeftPageLauncher.openGoogleApp(context)) {
+                    Toast.makeText(context, R.string.discover_no_app, Toast.LENGTH_SHORT).show()
+                }
+            LeftPageAction.OPEN_FEED -> {
+                dismissCommandInput()
+                val page = leftPage ?: DiscoverFeedView(context, ::onLeftPageOpenChanged).also { created ->
+                    leftPage = created
+                    addView(created, indexOfChild(desktopLayer) + 1, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                }
+                page.open()
+            }
+        }
+    }
+
+    /** Returns true when the page was open. */
+    fun closeLeftPage(): Boolean {
+        val page = leftPage?.takeIf { it.isOpen } ?: return false
+        page.close()
+        return true
+    }
+
+    private fun onLeftPageOpenChanged(open: Boolean) {
+        // Omi floats above every page, and screen readers must not wander into the covered desktop.
+        omiWidget?.visibility = if (open) INVISIBLE else VISIBLE
+        desktopLayer.importantForAccessibility =
+            if (open) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
     private fun updatePickerConfirmState() {
@@ -2489,18 +2902,25 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         drawerSearch.setPadding(dp(18), 0, dp(18), 0)
         drawerApps.layoutManager = GridLayoutManager(context, 4)
         drawerApps.adapter = appAdapter
-        appAdapter.submit(apps, favoriteKeys)
+        submitDrawerApps()
         showDrawer(false)
         if (confirm && selected.isNotEmpty()) callback?.invoke(selected)
+    }
+
+    /** Shows the installed apps in the drawer, keeping the search the user already typed. */
+    private fun submitDrawerApps(iconsChanged: Boolean = false) {
+        // While the edge box picker is open, the drawer search belongs to the picker.
+        val query = if (edgeBoxAppSelection == null) drawerSearch.text.toString() else ""
+        val filtered = if (query.isBlank()) apps else {
+            appSearchIndex.search(query, apps.size).mapNotNull { appsBySearchKey[it.key] }
+        }
+        appAdapter.submit(filtered, favoriteKeys, iconsChanged)
     }
 
     private fun updateDrawerFilter(query: String) {
         val selection = edgeBoxAppSelection
         if (selection == null) {
-            val filtered = if (query.isBlank()) apps else {
-                appSearchIndex.search(query, apps.size).mapNotNull { appsBySearchKey[it.key] }
-            }
-            appAdapter.submit(filtered, favoriteKeys)
+            submitDrawerApps()
             return
         }
         val availableKeys = edgeBoxPickerApps
@@ -2907,6 +3327,32 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         return true
     }
 
+    internal fun showPluginExplorer(
+        section: ExplorerSection,
+        callbacks: OwlPluginExplorerOverlay.Callbacks,
+    ) {
+        if (widgetEditing) setWidgetEditing(false)
+        dismissCommandInput()
+        pluginExplorer?.close()
+        val themeSlug = omarchyTheme?.name?.trim()?.lowercase()?.replace(Regex("\\s+"), "-")
+        val wrapped = object : OwlPluginExplorerOverlay.Callbacks by callbacks {
+            override fun onDismissed() {
+                pluginExplorer = null
+                callbacks.onDismissed()
+            }
+        }
+        val overlay = OwlPluginExplorerOverlay(
+            context = context,
+            initialSection = section,
+            themeSlug = themeSlug,
+            panelOpacity = settings.settingsPanelOpacity,
+            callbacks = wrapped,
+        )
+        pluginExplorer = overlay
+        addView(overlay, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        overlay.post { overlay.requestFocus() }
+    }
+
     internal fun refreshFluxMenu() {
         omarchyMenu?.refreshDynamicEntries()
     }
@@ -2916,22 +3362,31 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         if (orbitalMenu != null || omarchyMenu != null) return
         dismissCommandInput()
         val activity = context as? MainActivity ?: return
-        val menuApps = apps.ifEmpty { AppCatalog.query(context) }
-        fun appEntry(app: InstalledApp) = OmarchyMenuEntry(
-            icon = NerdGlyph.APPS,
-            label = app.label,
-            detail = app.packageName,
-            action = { AppCatalog.launch(context, app) },
-            iconKey = "${app.packageName}/${app.activityName}",
-            iconLoader = { AppCatalog.icon(context, app) },
-        )
-        val appEntries = menuApps.map(::appEntry)
+        var appEntries = apps.ifEmpty { AppCatalog.query(context) }.map { appMenuEntry(it) }
         val syncedTheme = omarchyTheme
         val notSynced = context.getString(R.string.menu_not_synced)
         val omarchyChildren: () -> List<OmarchyMenuEntry> = { buildList {
-            if (settings.omarchyPeer != null) {
+            val securePeer = activity.secureLinkPeer
+            val peer = settings.omarchyPeer
+            if (securePeer != null) {
+                val canReadThemes = "themes.read" in securePeer.grants
+                add(OmarchyMenuEntry(
+                    NerdGlyph.LINK,
+                    "${securePeer.desktopName} (${securePeer.host})",
+                    detail = if (canReadThemes) "mTLS · temas" else "mTLS",
+                    action = activity::openSecureLink,
+                ))
+                if (canReadThemes) {
+                    add(OmarchyMenuEntry(NerdGlyph.SYNC, context.getString(R.string.menu_sync_style), action = activity::syncStyleFromSecureLink))
+                    add(OmarchyMenuEntry(NerdGlyph.THEME, "Temas de Omarchy PC", action = activity::showSecureOmarchyThemes))
+                }
+            }
+            if (peer != null) {
                 val spanish = resources.configuration.locales[0].language == "es"
-                add(OmarchyMenuEntry(NerdGlyph.LINK, "Omarchy Link", detail = activity.httpLinkStatusText(), action = activity::retryOmarchyLink))
+                add(OmarchyMenuEntry(NerdGlyph.LINK, "Omarchy Link (${peer.host})", detail = activity.httpLinkStatusText(), action = activity::retryOmarchyLink))
+                if (securePeer == null || "themes.read" !in securePeer.grants) {
+                    add(OmarchyMenuEntry(NerdGlyph.SYNC, context.getString(R.string.menu_sync_style), action = activity::syncStyleFromOmarchy))
+                }
                 if (!BuildConfig.PLAY_STORE_DISTRIBUTION) add(OmarchyMenuEntry(NerdGlyph.SYNC,
                     if (spanish) "Sincronizar portapapeles" else "Synchronize clipboard",
                     detail = if (settings.omarchyClipboardSyncEnabled) {
@@ -2942,17 +3397,24 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                     PeerTransport.OMARCHY_LINK, PeerAction.SEND_TEXT, BuildConfig.PLAY_STORE_DISTRIBUTION)) {
                 add(OmarchyMenuEntry(NerdGlyph.LINK, context.getString(R.string.peer_share_title), action = activity::shareTextWithPeer))
             }
-            add(OmarchyMenuEntry(NerdGlyph.LINK, context.getString(R.string.link_qr_title), action = activity::openSecureLink))
+            if (securePeer == null) {
+                add(OmarchyMenuEntry(NerdGlyph.LINK, context.getString(R.string.link_qr_title), action = activity::openSecureLink))
+            }
+            if (!BuildConfig.PLAY_STORE_DISTRIBUTION || securePeer == null) {
+                add(OmarchyMenuEntry(NerdGlyph.CAMERA, if (BuildConfig.PLAY_STORE_DISTRIBUTION) "Conectar enlace HTTP manual" else context.getString(R.string.menu_read_qr), action = { activity.readOmarchyQr() }))
+            }
             addAll(activity.fluxMenuEntries())
+            if (peer != null) {
+                add(OmarchyMenuEntry(NerdGlyph.TRASH, "Desconectar enlace HTTP", action = activity::disconnectOmarchyPeer))
+            }
             add(OmarchyMenuEntry(NerdGlyph.DOWN, context.getString(R.string.menu_install_omarchy_link), action = { activity.openOmarchyLinkInstallationPage() }))
-            add(OmarchyMenuEntry(NerdGlyph.CAMERA, context.getString(R.string.menu_read_qr), action = { activity.readOmarchyQr() }))
             if (!BuildConfig.PLAY_STORE_DISTRIBUTION) {
                 add(OmarchyMenuEntry(NerdGlyph.BLUETOOTH, context.getString(R.string.menu_bluetooth), action = { activity.scanOmarchyBluetooth() }))
                 add(OmarchyMenuEntry(NerdGlyph.QR, context.getString(R.string.menu_show_qr), action = { activity.showOmarchyQr() }))
             }
         } }
         fun buildEntries(): List<OmarchyMenuEntry> = listOf(
-            OmarchyMenuEntry(NerdGlyph.APPS, context.getString(R.string.menu_apps), children = appEntries),
+            OmarchyMenuEntry(NerdGlyph.APPS, context.getString(R.string.menu_apps), childrenProvider = { appEntries }),
             OmarchyMenuEntry(
                 NerdGlyph.STYLE,
                 context.getString(R.string.menu_style),
@@ -3002,54 +3464,68 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                             if (config.desktops.size > 1) add(OmarchyMenuEntry(NerdGlyph.TRASH, context.getString(R.string.menu_delete), action = { activity.deleteDesktop(desktopIndex) }))
                         },
                     ),
-                    OmarchyMenuEntry(NerdGlyph.SETTINGS, context.getString(R.string.menu_launcher), action = { activity.showLauncherSettings() }),
                     OmarchyMenuEntry(
-                        NerdGlyph.SMILE,
-                        context.getString(R.string.menu_omi),
-                        childrenProvider = {
-                            listOf(
-                                OmarchyMenuEntry(
-                                    if (settings.omiVisible) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
-                                    context.getString(R.string.omi_show_widget),
-                                    action = {
-                                        activity.setOmiVisible(!settings.omiVisible)
-                                    },
-                                    staysOpen = true,
-                                ),
-                                OmarchyMenuEntry(
-                                    NerdGlyph.BELL,
-                                    context.getString(R.string.omi_badge_style),
-                                    detail = when (settings.omiBadgeStyle) {
-                                        OmiBadgePolicy.STYLE_DOT -> context.getString(R.string.omi_badge_dot)
-                                        OmiBadgePolicy.STYLE_NONE -> context.getString(R.string.omi_badge_none)
-                                        else -> context.getString(R.string.omi_badge_balloon)
-                                    },
-                                    childrenProvider = {
-                                        listOf(
-                                            OmarchyMenuEntry(
-                                                if (settings.omiBadgeStyle == OmiBadgePolicy.STYLE_BALLOON) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
-                                                context.getString(R.string.omi_badge_balloon),
-                                                action = { activity.setOmiBadgeStyle(OmiBadgePolicy.STYLE_BALLOON) },
-                                                staysOpen = true,
-                                            ),
-                                            OmarchyMenuEntry(
-                                                if (settings.omiBadgeStyle == OmiBadgePolicy.STYLE_DOT) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
-                                                context.getString(R.string.omi_badge_dot),
-                                                action = { activity.setOmiBadgeStyle(OmiBadgePolicy.STYLE_DOT) },
-                                                staysOpen = true,
-                                            ),
-                                            OmarchyMenuEntry(
-                                                if (settings.omiBadgeStyle == OmiBadgePolicy.STYLE_NONE) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
-                                                context.getString(R.string.omi_badge_none),
-                                                action = { activity.setOmiBadgeStyle(OmiBadgePolicy.STYLE_NONE) },
-                                                staysOpen = true,
-                                            ),
-                                        )
-                                    },
-                                ),
+                        NerdGlyph.LEFT,
+                        context.getString(R.string.left_page_title),
+                        detail = leftPageLabel(settings.leftPageMode),
+                        children = LeftPageMode.entries.map { mode ->
+                            OmarchyMenuEntry(
+                                if (settings.leftPageMode == mode) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
+                                leftPageLabel(mode),
+                                action = { activity.setLeftPageMode(mode) },
                             )
                         },
                     ),
+                    OmarchyMenuEntry(NerdGlyph.SETTINGS, context.getString(R.string.menu_launcher), action = { activity.showLauncherSettings() }),
+                    *(if (OmiFeaturePolicy.ENABLED) arrayOf(
+                        OmarchyMenuEntry(
+                            NerdGlyph.SMILE,
+                            context.getString(R.string.menu_omi),
+                            childrenProvider = {
+                                listOf(
+                                    OmarchyMenuEntry(
+                                        if (settings.omiVisible) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
+                                        context.getString(R.string.omi_show_widget),
+                                        action = {
+                                            activity.setOmiVisible(!settings.omiVisible)
+                                        },
+                                        staysOpen = true,
+                                    ),
+                                    OmarchyMenuEntry(
+                                        NerdGlyph.BELL,
+                                        context.getString(R.string.omi_badge_style),
+                                        detail = when (settings.omiBadgeStyle) {
+                                            OmiBadgePolicy.STYLE_DOT -> context.getString(R.string.omi_badge_dot)
+                                            OmiBadgePolicy.STYLE_NONE -> context.getString(R.string.omi_badge_none)
+                                            else -> context.getString(R.string.omi_badge_balloon)
+                                        },
+                                        childrenProvider = {
+                                            listOf(
+                                                OmarchyMenuEntry(
+                                                    if (settings.omiBadgeStyle == OmiBadgePolicy.STYLE_BALLOON) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
+                                                    context.getString(R.string.omi_badge_balloon),
+                                                    action = { activity.setOmiBadgeStyle(OmiBadgePolicy.STYLE_BALLOON) },
+                                                    staysOpen = true,
+                                                ),
+                                                OmarchyMenuEntry(
+                                                    if (settings.omiBadgeStyle == OmiBadgePolicy.STYLE_DOT) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
+                                                    context.getString(R.string.omi_badge_dot),
+                                                    action = { activity.setOmiBadgeStyle(OmiBadgePolicy.STYLE_DOT) },
+                                                    staysOpen = true,
+                                                ),
+                                                OmarchyMenuEntry(
+                                                    if (settings.omiBadgeStyle == OmiBadgePolicy.STYLE_NONE) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE,
+                                                    context.getString(R.string.omi_badge_none),
+                                                    action = { activity.setOmiBadgeStyle(OmiBadgePolicy.STYLE_NONE) },
+                                                    staysOpen = true,
+                                                ),
+                                            )
+                                        },
+                                    ),
+                                )
+                            },
+                        ),
+                    ) else emptyArray()),
                 ),
             ),
 
@@ -3061,10 +3537,55 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                     add(OmarchyMenuEntry(NerdGlyph.WIDGETS, context.getString(R.string.menu_owl_widgets), action = { activity.showOwlWidgetPicker(desktopIndex) }))
                     add(OmarchyMenuEntry(NerdGlyph.PUZZLE, context.getString(R.string.menu_plugin), action = { activity.showPluginPicker(desktopIndex) }))
                     add(OmarchyMenuEntry(NerdGlyph.BELL, context.getString(R.string.omarchy_notify), action = { activity.addOmarchyNotifyWidget(desktopIndex) }))
+                    if (kalmeInstalled) {
+                        add(OmarchyMenuEntry(NerdGlyph.BELL, "Kalme · Escudo de llamadas", action = { activity.addKalmeWidget(desktopIndex) }))
+                    }
                     if (!BuildConfig.PLAY_STORE_DISTRIBUTION)
                         add(OmarchyMenuEntry(NerdGlyph.DESKTOP, "Omi · Herdr", action = { activity.addHerdrWidget(desktopIndex) }))
                 },
             ),
+            *(if (kalmeInstalled) arrayOf(
+                OmarchyMenuEntry(
+                    NerdGlyph.BELL,
+                    "Kalme",
+                    detail = kalmeSummary?.let { s ->
+                        if (s.screeningActive) "Activo · ${s.blockedToday} hoy" else "Inactivo"
+                    } ?: "Llamadas",
+                    childrenProvider = {
+                        listOf(
+                            OmarchyMenuEntry(
+                                NerdGlyph.BELL,
+                                "Abrir Kalme",
+                                detail = kalmeSummary?.let { s ->
+                                    if (s.screeningActive) "Escudo activo (${s.blockedToday} hoy)" else "Escudo inactivo"
+                                },
+                                action = { activity.openKalme(OhmKalmeContract.ACTION_OPEN_HOME) },
+                            ),
+                            OmarchyMenuEntry(
+                                NerdGlyph.SEARCH,
+                                "Buscar número",
+                                action = { activity.openKalme(OhmKalmeContract.ACTION_LOOKUP_NUMBER) },
+                            ),
+                            OmarchyMenuEntry(
+                                NerdGlyph.TRASH,
+                                "Llamadas bloqueadas",
+                                detail = kalmeSummary?.let { "${it.blockedWeek} esta semana" },
+                                action = { activity.openKalme(OhmKalmeContract.ACTION_OPEN_RECENT_BLOCKED) },
+                            ),
+                            OmarchyMenuEntry(
+                                NerdGlyph.TUNE,
+                                "Ajustes de filtro",
+                                action = { activity.openKalme(OhmKalmeContract.ACTION_OPEN_SETTINGS) },
+                            ),
+                            OmarchyMenuEntry(
+                                NerdGlyph.WIDGETS,
+                                "Agregar widget al escritorio",
+                                action = { activity.addKalmeWidget(desktopIndex) },
+                            ),
+                        )
+                    },
+                ),
+            ) else emptyArray()),
             OmarchyMenuEntry(
                 NerdGlyph.LINK,
                 context.getString(R.string.menu_omarchy),
@@ -3106,27 +3627,43 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
                 selectedText = accent,
                 muted = muted,
             ),
-            onDismissed = { omarchyMenu = null },
+            onDismissed = {
+                omarchyMenu = null
+                omarchyMenuApps = null
+            },
         ).also { addView(it, LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
         omarchyMenu = overlay
+        omarchyMenuApps = {
+            // The Apps submenu reads the same list through its childrenProvider.
+            appEntries = apps.map { appMenuEntry(it) }
+            appEntries
+        }
+        activity.refreshAppsNow()
         if (OmarchyMenuInputPolicy.focusInput(trigger)) overlay.focusInput()
         else overlay.post { overlay.requestFocus() }
     }
 
+    private fun leftPageLabel(mode: LeftPageMode): String = context.getString(
+        when (mode) {
+            LeftPageMode.OHM_FEED -> R.string.left_page_feed
+            LeftPageMode.GOOGLE_APP -> R.string.left_page_google_app
+            LeftPageMode.DISABLED -> R.string.left_page_disabled
+        },
+    )
+
     private fun showAppsSearchMenu() {
         showAppListMenu(
             rootTitle = context.getString(R.string.search_apps),
-            entries = apps.ifEmpty { AppCatalog.query(context) },
+            entries = { apps.ifEmpty { AppCatalog.query(context) } },
             focusInput = true,
             showFavoriteToggle = true,
         )
     }
 
     private fun showFavoriteAppsMenu(focusInput: Boolean) {
-        val installedApps = apps.ifEmpty { AppCatalog.query(context) }
         showAppListMenu(
             rootTitle = context.getString(R.string.bar_fav_apps),
-            entries = FavoritesConfigEditor.resolve(favoriteKeys, installedApps),
+            entries = { FavoritesConfigEditor.resolve(favoriteKeys, apps.ifEmpty { AppCatalog.query(context) }) },
             focusInput = focusInput,
             showFavoriteToggle = false,
             allowReorder = true,
@@ -3138,9 +3675,31 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         )
     }
 
+    private fun appMenuEntry(app: InstalledApp, showFavoriteToggle: Boolean = false): OmarchyMenuEntry {
+        val key = "${app.packageName}/${app.activityName}"
+        return OmarchyMenuEntry(
+            icon = NerdGlyph.APPS,
+            label = app.label,
+            detail = app.packageName,
+            action = { AppCatalog.launch(context, app) },
+            iconKey = key,
+            iconLoader = { AppCatalog.icon(context, app) },
+            cachedIconLoader = { AppCatalog.cachedIcon(context, app) },
+            trailingIcon = if (showFavoriteToggle) ({
+                if (favoriteKeys.contains(key)) NerdGlyph.STAR else NerdGlyph.STAR_EMPTY
+            }) else null,
+            trailingContentDescription = if (showFavoriteToggle) ({
+                context.getString(
+                    if (favoriteKeys.contains(key)) R.string.favorite_remove else R.string.favorite_add,
+                )
+            }) else null,
+            trailingAction = if (showFavoriteToggle) ({ toggleFavorite(key) }) else null,
+        )
+    }
+
     private fun showAppListMenu(
         rootTitle: String,
-        entries: List<InstalledApp>,
+        entries: () -> List<InstalledApp>,
         focusInput: Boolean,
         showFavoriteToggle: Boolean,
         allowReorder: Boolean = false,
@@ -3149,26 +3708,8 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
         if (widgetEditing) setWidgetEditing(false)
         if (orbitalMenu != null || omarchyMenu != null) return
         dismissCommandInput()
-        val appEntries = entries.map { app ->
-            val key = "${app.packageName}/${app.activityName}"
-            OmarchyMenuEntry(
-                icon = NerdGlyph.APPS,
-                label = app.label,
-                detail = app.packageName,
-                action = { AppCatalog.launch(context, app) },
-                iconKey = "${app.packageName}/${app.activityName}",
-                iconLoader = { AppCatalog.icon(context, app) },
-                trailingIcon = if (showFavoriteToggle) ({
-                    if (favoriteKeys.contains(key)) NerdGlyph.STAR else NerdGlyph.STAR_EMPTY
-                }) else null,
-                trailingContentDescription = if (showFavoriteToggle) ({
-                    context.getString(
-                        if (favoriteKeys.contains(key)) R.string.favorite_remove else R.string.favorite_add,
-                    )
-                }) else null,
-                trailingAction = if (showFavoriteToggle) ({ toggleFavorite(key) }) else null,
-            )
-        }
+        val menuEntries = { entries().map { appMenuEntry(it, showFavoriteToggle) } }
+        val appEntries = menuEntries()
         val foreground = themeColor("foreground", 0xFFC0CAF5.toInt())
         val activity = context as? MainActivity ?: return
         val originalSoftInputMode = activity.window.attributes.softInputMode
@@ -3195,10 +3736,15 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
             }) else null,
             onDismissed = {
                 activity.window.setSoftInputMode(originalSoftInputMode)
-                if (omarchyMenu === overlay) omarchyMenu = null
+                if (omarchyMenu === overlay) {
+                    omarchyMenu = null
+                    omarchyMenuApps = null
+                }
             },
         )
         omarchyMenu = overlay
+        omarchyMenuApps = menuEntries
+        activity.refreshAppsNow()
         addView(overlay, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         if (focusInput) overlay.focusInput()
         else overlay.post { overlay.requestFocus() }
@@ -3206,7 +3752,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
 
     private fun toggleFavorite(key: String) {
         favoriteKeys = FavoritesConfigEditor.toggle(favoriteKeys, key)
-        appAdapter.submit(apps, favoriteKeys)
+        submitDrawerApps()
         renderFavorites()
         val snapshot = favoriteKeys
         favoritesWriter.execute {
@@ -3217,7 +3763,7 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
 
     private fun reorderFavorites(visibleOrder: List<String>) {
         favoriteKeys = FavoritesConfigEditor.reorderVisible(favoriteKeys, visibleOrder)
-        appAdapter.submit(apps, favoriteKeys)
+        submitDrawerApps()
         renderFavorites()
         val snapshot = favoriteKeys
         favoritesWriter.execute {
@@ -3363,10 +3909,32 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (windowVisibility == VISIBLE) {
+            updateClocks()
+            scheduleNextClockTick()
+        }
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) {
+            updateClocks()
+            scheduleNextClockTick()
+            videoWallpaper?.takeIf { it.visibility == VISIBLE && !it.isPlaying }?.start()
+        } else {
+            clockHandler.removeCallbacks(clockTick)
+            videoWallpaper?.takeIf { it.isPlaying }?.pause()
+        }
+    }
+
     override fun onDetachedFromWindow() {
         clearThemeTransition()
         clockHandler.removeCallbacks(clockTick)
+        releaseVideoWallpaper()
         favoritesWriter.shutdownNow()
+        wallpaperDecoder.shutdownNow()
         super.onDetachedFromWindow()
     }
 
@@ -3378,6 +3946,104 @@ class NativeLauncherView(context: Context) : FrameLayout(context) {
     }
 }
 
+/**
+ * Wraps any desktop widget so holding a stationary finger triggers edit mode even when an inner
+ * child view (e.g. an OWL widget's clickable root, Button, Canvas, or AppWidgetHostView) consumes
+ * ACTION_DOWN. Moving past touchSlop cancels the timer so taps, drags, and scrolls inside the
+ * widget keep working untouched.
+ */
+private class WidgetLongPressHost(
+    context: Context,
+    private val onLongPress: () -> Unit,
+) : FrameLayout(context) {
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val timeoutMs = ViewConfiguration.getLongPressTimeout().toLong()
+    private var downX = 0f
+    private var downY = 0f
+    private var tracking = false
+    private var fired = false
+    private val trigger = Runnable {
+        if (!tracking) return@Runnable
+        fired = true
+        tracking = false
+        val now = android.os.SystemClock.uptimeMillis()
+        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, downX, downY, 0)
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+        onLongPress()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                fired = false
+                tracking = true
+                downX = ev.x
+                downY = ev.y
+                removeCallbacks(trigger)
+                postDelayed(trigger, timeoutMs)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (tracking && kotlin.math.hypot((ev.x - downX).toDouble(), (ev.y - downY).toDouble()) > touchSlop) {
+                    tracking = false
+                    removeCallbacks(trigger)
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                tracking = false
+                removeCallbacks(trigger)
+                if (fired) {
+                    fired = false
+                    return true
+                }
+            }
+        }
+        return if (fired) true else super.dispatchTouchEvent(ev)
+    }
+
+    override fun onDetachedFromWindow() {
+        tracking = false
+        fired = false
+        removeCallbacks(trigger)
+        super.onDetachedFromWindow()
+    }
+}
+
+private object DrawerIconLoader {
+    private val executor = java.util.concurrent.ThreadPoolExecutor(
+        2,
+        2,
+        30L,
+        java.util.concurrent.TimeUnit.SECONDS,
+        java.util.concurrent.LinkedBlockingQueue(),
+    ) { task ->
+        Thread(task, "ohm-drawer-icons").apply {
+            isDaemon = true
+            priority = Thread.MIN_PRIORITY
+        }
+    }.apply { allowCoreThreadTimeOut(true) }
+
+    fun bind(context: Context, imageView: ImageView, app: InstalledApp) {
+        val key = "${app.packageName}/${app.activityName}"
+        imageView.tag = key
+        val cached = AppCatalog.cachedIcon(context, app)
+        if (cached != null) {
+            imageView.setImageDrawable(cached)
+            return
+        }
+        imageView.setImageDrawable(null)
+        val appContext = context.applicationContext
+        executor.execute {
+            val loaded = AppCatalog.icon(appContext, app)
+            imageView.post {
+                if (imageView.tag == key) {
+                    imageView.setImageDrawable(loaded)
+                }
+            }
+        }
+    }
+}
+
 private class AppAdapter(
     private val context: Context,
     private val onClick: (InstalledApp) -> Unit,
@@ -3386,9 +4052,11 @@ private class AppAdapter(
     private var apps: List<InstalledApp> = emptyList()
     private var favorites: Set<String> = emptySet()
 
-    fun submit(value: List<InstalledApp>, favoriteKeys: List<String>) {
+    fun submit(value: List<InstalledApp>, favoriteKeys: List<String>, iconsChanged: Boolean = false) {
+        val nextFavorites = favoriteKeys.toSet()
+        if (apps == value && favorites == nextFavorites && !iconsChanged) return
         apps = value
-        favorites = favoriteKeys.toSet()
+        favorites = nextFavorites
         notifyDataSetChanged()
     }
 
@@ -3415,7 +4083,7 @@ private class AppAdapter(
         holder.label.setTextColor(OmarchyUiTheme.color("foreground", Color.WHITE))
         holder.label.text = app.label
         holder.itemView.isSelected = favorites.contains("${app.packageName}/${app.activityName}")
-        holder.icon.setImageDrawable(AppCatalog.icon(context, app))
+        DrawerIconLoader.bind(context, holder.icon, app)
         holder.itemView.setOnClickListener { onClick(app) }
         holder.itemView.setOnLongClickListener { onLongClick(app, holder.itemView) }
     }
@@ -3469,7 +4137,7 @@ private class EdgeBoxAppPickerAdapter(
         val selected = selection.isSelected(app)
         holder.label.setTextColor(OmarchyUiTheme.color("foreground", Color.WHITE))
         holder.label.text = app.label
-        holder.icon.setImageDrawable(AppCatalog.icon(context, app))
+        DrawerIconLoader.bind(context, holder.icon, app)
         holder.check.text = if (selected) NerdGlyph.CHECK_SQUARE else NerdGlyph.SQUARE
         val accent = OmarchyUiTheme.color("accent", 0xFF66E0FF.toInt())
         holder.check.setTextColor(if (selected) accent else OmarchyUiTheme.color("muted", 0xFF74869A.toInt()))

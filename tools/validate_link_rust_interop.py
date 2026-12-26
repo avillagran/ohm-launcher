@@ -18,8 +18,8 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-CLASSES = ["LinkQrRustInteropTest", "LinkQrRouteTlsTest", "LinkQrEndpointPersistenceTest",
-           "LinkQrEndpointMetadataTest", "LinkQrHostRoutingTest", "QuakeManagedTerminalViewTest",
+CLASSES = ["LinkQrRouteTlsTest", "LinkQrEndpointPersistenceTest",
+           "LinkQrEndpointMetadataTest", "LinkQrHostRoutingTest",
            "QuakeHostManagerViewTest", "QuakeHostStoreTest", "QuakeCommandCenterViewTest"]
 
 

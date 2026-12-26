@@ -1,12 +1,8 @@
 package cl.villagranquiroz.ohm_launcher
 
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.text.Editable
 import android.text.TextWatcher
@@ -41,6 +37,8 @@ internal data class OmarchyMenuEntry(
     val action: (() -> Unit)? = null,
     val iconKey: String? = null,
     val iconLoader: (() -> Drawable?)? = null,
+    /** Memory-only lookup, safe on the UI thread; null means [iconLoader] has to run. */
+    val cachedIconLoader: (() -> Drawable?)? = null,
     val trailingIcon: (() -> String)? = null,
     val trailingContentDescription: (() -> String)? = null,
     val trailingAction: (() -> Unit)? = null,
@@ -76,6 +74,44 @@ internal object OmarchyMenuSearch {
         }.filter(::matches)
         val applicationMatches = additionalEntries.filter(::matches)
         return menuMatches + applicationMatches
+    }
+}
+
+/** One recycled icon view. [key] identifies the entry it currently shows. */
+internal interface OmarchyMenuIconSlot<T : Any> {
+    var key: Any?
+    fun show(icon: T?)
+}
+
+internal object OmarchyMenuIconBinder {
+    /**
+     * Shows a cached icon in the same frame. On a miss, loads it in the [background] and shows it
+     * only if the slot still belongs to [key] by then.
+     */
+    fun <T : Any> bind(
+        slot: OmarchyMenuIconSlot<T>,
+        key: Any,
+        cached: (() -> T?)?,
+        load: () -> T?,
+        background: (() -> Unit) -> Unit,
+        main: (() -> Unit) -> Unit,
+    ) {
+        val sameEntry = slot.key == key
+        slot.key = key
+        val ready = cached?.invoke()
+        if (ready != null) {
+            slot.show(ready)
+            return
+        }
+        // Rebinding the same entry keeps its previous icon until the fresh one arrives.
+        if (!sameEntry) slot.show(null)
+        background {
+            // Rows recycled while queued (fast scrolling or typing) no longer need this icon.
+            if (slot.key == key) {
+                val icon = load()
+                main { if (slot.key == key) slot.show(icon) }
+            }
+        }
     }
 }
 
@@ -220,7 +256,7 @@ internal object OmarchyMenuCardPlacement {
 internal class OmarchyMenuOverlay(
     context: Context,
     private val rootEntries: List<OmarchyMenuEntry>,
-    private val searchEntries: List<OmarchyMenuEntry> = emptyList(),
+    private var searchEntries: List<OmarchyMenuEntry> = emptyList(),
     private val rootTitle: String? = null,
     private val mode: OmarchyMenuMode = OmarchyMenuMode.FULL,
     private val emptyEntry: OmarchyMenuEntry? = null,
@@ -247,6 +283,7 @@ internal class OmarchyMenuOverlay(
     private data class Level(val title: String, val entries: List<OmarchyMenuEntry>,
                              val provider: (() -> List<OmarchyMenuEntry>)? = null)
 
+    private val style = OmarchyMenuStyle(context, colors)
     private val levels = mutableListOf(Level("", rootEntries))
     private val card = LinearLayout(context)
     private val headerRow = LinearLayout(context)
@@ -255,6 +292,8 @@ internal class OmarchyMenuOverlay(
     private val rows = RecyclerView(context)
     private val rowAdapter = MenuRowAdapter()
     private var rowsMoved = false
+    private var dragActive = false
+    private var pendingAppEntries: (() -> List<OmarchyMenuEntry>)? = null
     private val nerdFont: Typeface = NerdFont.load(context)
     private val dismissGuard = OmarchyMenuDismissGuard()
     private var imeWasVisible = false
@@ -275,16 +314,12 @@ internal class OmarchyMenuOverlay(
             handleBack()
         }
     }
-    private val imeProbe = object : Runnable {
-        override fun run() {
-            ViewCompat.getRootWindowInsets(this@OmarchyMenuOverlay)?.let { insets ->
-                updateImeVisibility(
-                    insets.isVisible(WindowInsetsCompat.Type.ime()),
-                    insets.getInsets(WindowInsetsCompat.Type.ime()).bottom,
-                )
-            }
-            if (isAttachedToWindow) postDelayed(this, 100)
-        }
+    private fun syncImeInsets(insets: WindowInsetsCompat?) {
+        insets ?: return
+        updateImeVisibility(
+            insets.isVisible(WindowInsetsCompat.Type.ime()),
+            insets.getInsets(WindowInsetsCompat.Type.ime()).bottom,
+        )
     }
     init {
         isClickable = true
@@ -305,7 +340,7 @@ internal class OmarchyMenuOverlay(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(16), dp(12), dp(16), dp(16))
-            background = panelBackground()
+            background = style.panelBackground()
             elevation = dp(20).toFloat()
             isClickable = true
         }
@@ -334,7 +369,7 @@ internal class OmarchyMenuOverlay(
             textSize = 17f
             typeface = nerdFont
             setTextColor(colors.foreground)
-            setHintTextColor(withAlpha(colors.foreground, 0x94))
+            setHintTextColor(OmarchyMenuStyle.withAlpha(colors.foreground, 0x94))
             background = null
             setPadding(0, 0, 0, 0)
             hint = rootTitle ?: context.getString(R.string.menu_go)
@@ -384,6 +419,8 @@ internal class OmarchyMenuOverlay(
             layoutManager = LinearLayoutManager(context)
             adapter = rowAdapter
             itemAnimator = null
+            // A full refresh recycles every visible row; the default pool keeps only five.
+            recycledViewPool.setMaxRecycledViews(VIEW_TYPE_ENTRY, MAX_RECYCLED_ROWS)
             overScrollMode = View.OVER_SCROLL_NEVER
         }
         if (onEntriesReordered != null) {
@@ -405,11 +442,21 @@ internal class OmarchyMenuOverlay(
                     return moved
                 }
 
+                override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+                    super.onSelectedChanged(viewHolder, actionState)
+                    if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) dragActive = true
+                }
+
                 override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
                     super.clearView(recyclerView, viewHolder)
+                    dragActive = false
                     if (rowsMoved) {
                         rowsMoved = false
                         onEntriesReordered?.invoke(rowAdapter.snapshot())
+                    }
+                    pendingAppEntries?.let { provider ->
+                        pendingAppEntries = null
+                        post { refreshAppEntries(provider) }
                     }
                 }
 
@@ -421,12 +468,15 @@ internal class OmarchyMenuOverlay(
             card.addView(headerRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
         }
         addView(card, LayoutParams(dp(320), dp(420), Gravity.CENTER))
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            syncImeInsets(insets)
+            insets
+        }
         renderRows("")
         post(::updateCardLayout)
     }
 
     override fun onDetachedFromWindow() {
-        removeCallbacks(imeProbe)
         asyncHandler.removeCallbacksAndMessages(ASYNC_SEARCH_TOKEN)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             backDispatcher?.unregisterOnBackInvokedCallback(backCallback)
@@ -453,7 +503,8 @@ internal class OmarchyMenuOverlay(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        post(imeProbe)
+        syncImeInsets(ViewCompat.getRootWindowInsets(this))
+        ViewCompat.requestApplyInsets(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             backDispatcher = findOnBackInvokedDispatcher()?.also {
                 it.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, backCallback)
@@ -629,6 +680,25 @@ internal class OmarchyMenuOverlay(
         post(::updateCardLayout)
     }
 
+    /**
+     * Replaces the application entries in place, keeping the query and the open level. The provider
+     * is read again after a drag, because refreshing the rows would cancel it.
+     */
+    fun refreshAppEntries(provider: () -> List<OmarchyMenuEntry>) {
+        if (dragActive) {
+            pendingAppEntries = provider
+            return
+        }
+        val entries = provider()
+        searchEntries = entries
+        if (mode == OmarchyMenuMode.APPS_ONLY) levels[0] = levels[0].copy(entries = entries)
+        levels.last().let { level ->
+            level.provider?.let { levels[levels.lastIndex] = level.copy(entries = it()) }
+        }
+        renderRows(header.text?.toString().orEmpty())
+        post(::updateCardLayout)
+    }
+
     /** Enter runs the first visible entry (dmenu-style): submenus open, actions execute. */
     private fun executeFirstVisible() {
         val entry = OmarchyMenuEnterPolicy.firstVisible(visibleEntries) ?: return
@@ -645,104 +715,154 @@ internal class OmarchyMenuOverlay(
         OmarchyMenuMode.APPS_ONLY -> OmarchyMenuSearchMode.APPS_ONLY
     }
 
-    private fun row(entry: OmarchyMenuEntry): View = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(12), 0, dp(12), 0)
-        background = rowBackground()
-        isClickable = true
-        isFocusable = true
-        contentDescription = entry.label
-
-        if (entry.iconLoader != null) {
-            addView(ImageView(context).apply {
-                tag = entry.iconKey
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(2), dp(8), dp(2), dp(8))
-                val expectedKey = entry.iconKey
-                iconExecutor.execute {
-                    val drawable = entry.iconLoader.invoke()
-                    post {
-                        if (tag == expectedKey) setImageDrawable(drawable)
-                    }
-                }
-            }, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
-        } else {
-            addView(TextView(context).apply {
-                text = entry.icon
-                textSize = 20f
-                typeface = nerdFont
-                gravity = Gravity.CENTER
-                setTextColor(rowTextColors())
-            }, LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.MATCH_PARENT))
-        }
-
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(TextView(context).apply {
-                text = entry.label
-                textSize = 15f
-                typeface = Typeface.MONOSPACE
-                setTextColor(rowTextColors())
-                maxLines = 1
-            })
-            entry.detail?.let { secondary ->
-                addView(TextView(context).apply {
-                    text = secondary
-                    textSize = 11f
-                    typeface = Typeface.MONOSPACE
-                    setTextColor(colors.muted)
-                    maxLines = 1
-                })
-            }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = dp(12) })
-
-        if (OmarchyMenuEnterPolicy.shouldOpen(entry)) {
-            addView(TextView(context).apply {
-                text = "›"
-                textSize = 21f
-                typeface = Typeface.MONOSPACE
-                gravity = Gravity.CENTER
-                setTextColor(colors.muted)
-            }, LinearLayout.LayoutParams(dp(24), ViewGroup.LayoutParams.MATCH_PARENT))
-        }
-
-        if (entry.trailingIcon != null && entry.trailingAction != null) {
-            addView(TextView(context).apply {
-                text = entry.trailingIcon.invoke()
-                textSize = 20f
-                typeface = nerdFont
-                gravity = Gravity.CENTER
-                setTextColor(colors.muted)
-                contentDescription = entry.trailingContentDescription?.invoke()
-                isClickable = true
-                isFocusable = false
-                elevation = dp(4).toFloat()
-                setOnTouchListener { _, event ->
-                    if (event.actionMasked == MotionEvent.ACTION_UP) {
-                        entry.trailingAction.invoke()
-                        text = entry.trailingIcon.invoke()
-                        contentDescription = entry.trailingContentDescription?.invoke()
-                        setTextColor(colors.selectedText)
-                    }
-                    true
-                }
-            }, LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.MATCH_PARENT))
-        }
-
-        setOnClickListener {
-            when {
-                OmarchyMenuEnterPolicy.shouldOpen(entry) -> open(entry)
-                entry.action != null && entry.staysOpen -> entry.action.invoke()
-                entry.action != null -> dismiss(entry.action)
-            }
+    private fun activate(entry: OmarchyMenuEntry) {
+        when {
+            OmarchyMenuEnterPolicy.shouldOpen(entry) -> open(entry)
+            entry.action != null && entry.staysOpen -> entry.action.invoke()
+            entry.action != null -> dismiss(entry.action)
         }
     }
 
-    private inner class MenuRowHolder(val container: FrameLayout) : RecyclerView.ViewHolder(container)
+    private inner class EmptyRowHolder : RecyclerView.ViewHolder(
+        TextView(context).apply {
+            text = context.getString(R.string.no_results)
+            textSize = 14f
+            typeface = Typeface.MONOSPACE
+            setTextColor(colors.muted)
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50))
+        },
+    )
 
-    private inner class MenuRowAdapter : RecyclerView.Adapter<MenuRowHolder>() {
+    /** Builds the row views once; [bind] only updates their content. */
+    private inner class MenuRowHolder(private val row: LinearLayout) :
+        RecyclerView.ViewHolder(row), OmarchyMenuIconSlot<Drawable> {
+        private val iconView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(2), dp(8), dp(2), dp(8))
+        }
+        private val glyphView = TextView(context).apply {
+            textSize = 20f
+            typeface = nerdFont
+            gravity = Gravity.CENTER
+            setTextColor(style.rowTextColors())
+        }
+        private val labelView = TextView(context).apply {
+            textSize = 15f
+            typeface = Typeface.MONOSPACE
+            setTextColor(style.rowTextColors())
+            maxLines = 1
+        }
+        private val detailView = TextView(context).apply {
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setTextColor(colors.muted)
+            maxLines = 1
+        }
+        private val chevronView = TextView(context).apply {
+            text = "›"
+            textSize = 21f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER
+            setTextColor(colors.muted)
+        }
+        private val trailingView = TextView(context).apply {
+            textSize = 20f
+            typeface = nerdFont
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = false
+            elevation = dp(4).toFloat()
+        }
+        private var entry: OmarchyMenuEntry? = null
+
+        override var key: Any?
+            get() = iconView.tag
+            set(value) { iconView.tag = value }
+
+        override fun show(icon: Drawable?) = iconView.setImageDrawable(icon)
+
+        init {
+            row.apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), 0, dp(12), 0)
+                background = style.rowBackground()
+                isClickable = true
+                isFocusable = true
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50))
+                    .apply { bottomMargin = dp(4) }
+                addView(iconView, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
+                addView(glyphView, LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.MATCH_PARENT))
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(labelView)
+                    addView(detailView)
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = dp(12) })
+                addView(chevronView, LinearLayout.LayoutParams(dp(24), ViewGroup.LayoutParams.MATCH_PARENT))
+                addView(trailingView, LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.MATCH_PARENT))
+                setOnClickListener { entry?.let(::activate) }
+            }
+            trailingView.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_UP) entry?.let { current ->
+                    current.trailingAction?.invoke()
+                    bindTrailing(current)
+                    trailingView.setTextColor(colors.selectedText)
+                }
+                true
+            }
+        }
+
+        fun bind(entry: OmarchyMenuEntry) {
+            this.entry = entry
+            row.contentDescription = entry.label
+            labelView.text = entry.label
+            detailView.text = entry.detail
+            detailView.visibility = visibleIf(entry.detail != null)
+            chevronView.visibility = visibleIf(OmarchyMenuEnterPolicy.shouldOpen(entry))
+            bindIcon(entry)
+            val hasTrailing = entry.trailingIcon != null && entry.trailingAction != null
+            trailingView.visibility = visibleIf(hasTrailing)
+            if (hasTrailing) {
+                bindTrailing(entry)
+                trailingView.setTextColor(colors.muted)
+            }
+            val height = dp(if (entry.detail == null) 50 else 58)
+            if (row.layoutParams.height != height) {
+                row.layoutParams = row.layoutParams.apply { this.height = height }
+            }
+        }
+
+        private fun bindIcon(entry: OmarchyMenuEntry) {
+            val loader = entry.iconLoader
+            iconView.visibility = visibleIf(loader != null)
+            glyphView.visibility = visibleIf(loader == null)
+            if (loader == null) {
+                key = null
+                show(null)
+                glyphView.text = entry.icon
+                return
+            }
+            OmarchyMenuIconBinder.bind(
+                slot = this,
+                key = entry.iconKey ?: entry,
+                cached = entry.cachedIconLoader,
+                load = loader,
+                background = { task -> iconExecutor.execute(task) },
+                main = { task -> this@OmarchyMenuOverlay.post(task) },
+            )
+        }
+
+        private fun bindTrailing(entry: OmarchyMenuEntry) {
+            trailingView.text = entry.trailingIcon?.invoke()
+            trailingView.contentDescription = entry.trailingContentDescription?.invoke()
+        }
+
+        private fun visibleIf(visible: Boolean): Int = if (visible) View.VISIBLE else View.GONE
+    }
+
+    private inner class MenuRowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         private var entries: List<OmarchyMenuEntry> = emptyList()
         val reorderableItemCount: Int get() = entries.size
 
@@ -762,32 +882,14 @@ internal class OmarchyMenuOverlay(
 
         override fun getItemCount(): Int = entries.size.coerceAtLeast(1)
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MenuRowHolder =
-            MenuRowHolder(FrameLayout(parent.context))
+        override fun getItemViewType(position: Int): Int =
+            if (entries.isEmpty()) VIEW_TYPE_EMPTY else VIEW_TYPE_ENTRY
 
-        override fun onBindViewHolder(holder: MenuRowHolder, position: Int) {
-            holder.container.removeAllViews()
-            if (entries.isEmpty()) {
-                holder.container.addView(TextView(context).apply {
-                    text = context.getString(R.string.no_results)
-                    textSize = 14f
-                    typeface = Typeface.MONOSPACE
-                    setTextColor(colors.muted)
-                    gravity = Gravity.CENTER_VERTICAL
-                }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                holder.container.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50))
-                return
-            }
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
+            if (viewType == VIEW_TYPE_EMPTY) EmptyRowHolder() else MenuRowHolder(LinearLayout(context))
 
-            val entry = entries[position]
-            holder.container.addView(
-                row(entry),
-                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
-            )
-            holder.container.layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(if (entry.detail == null) 50 else 58),
-            ).apply { bottomMargin = dp(4) }
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            if (holder is MenuRowHolder) holder.bind(entries[position])
         }
     }
 
@@ -825,34 +927,14 @@ internal class OmarchyMenuOverlay(
         }.start()
     }
 
-    private fun panelBackground() = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(this@OmarchyMenuOverlay.colors.background)
-        val density = resources.displayMetrics.density
-        cornerRadius = OmarchyThemeShapeState.surfaceRadiusPx(dp(16).toFloat(), density)
-        setStroke(dp(1), this@OmarchyMenuOverlay.colors.border)
-    }
-
-    private fun rowBackground() = StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
-            setColor(this@OmarchyMenuOverlay.colors.selectedBackground)
-            cornerRadius = 0f
-            setStroke(dp(1), this@OmarchyMenuOverlay.colors.border)
-        })
-        addState(intArrayOf(), GradientDrawable().apply { setColor(Color.TRANSPARENT) })
-    }
-
-    private fun rowTextColors() = ColorStateList(
-        arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()),
-        intArrayOf(colors.selectedText, colors.foreground),
-    )
-
-    private fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
         private const val ASYNC_SEARCH_DEBOUNCE_MS = 300L
         private val ASYNC_SEARCH_TOKEN = Any()
+        private const val VIEW_TYPE_EMPTY = 0
+        private const val VIEW_TYPE_ENTRY = 1
+        private const val MAX_RECYCLED_ROWS = 16
 
         val iconExecutor = Executors.newFixedThreadPool(2) { task ->
             Thread(task, "ohm-menu-icons").apply { priority = Thread.MIN_PRIORITY }

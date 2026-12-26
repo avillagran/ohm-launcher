@@ -62,6 +62,22 @@ internal class OwlWidgetStore(
         return decode(bytes)
     }
 
+    @Synchronized fun installedIdForSha(sha256: String): String? {
+        val candidate = "imported-${sha256.lowercase()}"
+        if (!validId(candidate)) return null
+        val stored = File(directory, "$candidate.owl")
+        return if (stored.isFile && stored.canonicalFile == stored.absoluteFile) candidate else null
+    }
+
+    @Synchronized fun remove(id: String): Boolean {
+        if (!validId(id)) return false
+        val stored = file(id)
+        if (!stored.isFile || stored.canonicalFile != stored.absoluteFile) return false
+        val deleted = stored.delete()
+        if (deleted) runCatching { syncDirectory(directory) }
+        return deleted
+    }
+
     private fun file(id: String): File {
         require(validId(id)) { "Identificador OWL inválido" }
         return File(directory, "$id.owl")

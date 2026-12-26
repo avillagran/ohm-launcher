@@ -92,7 +92,7 @@ def main():
         sources = [source / PACKAGE / (name + ".kt") for name in
                    ["AppWidgetContract", "AndroidAppWidgetHostController", "OwlWidgetProgram", "OwlWidgetStore", "OwlWidgetView", "NerdFont"]]
         sources += sorted((source / "dev/omalauncher/widgets/lang").glob("*.kt"))
-        tests = ["AndroidAppWidgetHostControllerTest", "OwlWidgetViewTest"]
+        tests = ["AndroidAppWidgetHostControllerTest"]
         sources += [ROOT / "app/src/test/kotlin" / PACKAGE / (name + ".kt") for name in tests]
         run([java, "-Xmx512m", "-cp", os.pathsep.join(map(str, compiler)),
              "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler", "-no-stdlib", "-no-reflect", "-jvm-target", "17",

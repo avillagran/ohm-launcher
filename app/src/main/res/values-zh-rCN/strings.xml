@@ -248,4 +248,25 @@
     <string name="world_clock_saved_locations">已保存的地点</string>
     <string name="world_clock_remove_location">移除地点</string>
     <string name="flux_wallpaper_choose">为手机和 Omarchy 选择壁纸</string>
+    <string name="left_page_title">左侧页面 (-1)</string>
+    <string name="left_page_feed">新闻与搜索 (Ohm)</string>
+    <string name="left_page_google_app">打开 Google 应用</string>
+    <string name="left_page_disabled">已停用</string>
+    <string name="discover_search_hint">在 Google 中搜索…</string>
+    <string name="discover_voice">语音搜索</string>
+    <string name="discover_refresh">刷新</string>
+    <string name="discover_top">头条</string>
+    <string name="discover_local">本地</string>
+    <string name="discover_tech">科技</string>
+    <string name="discover_business">商业</string>
+    <string name="discover_world">国际</string>
+    <string name="discover_error">无法加载新闻，请检查网络连接。</string>
+    <string name="discover_retry">重试</string>
+    <string name="discover_empty">暂无新闻</string>
+    <string name="discover_no_app">没有可打开此内容的应用</string>
+    <string name="discover_just_now">刚刚</string>
+    <string name="discover_minutes_ago">%1$d 分钟前</string>
+    <string name="discover_hours_ago">%1$d 小时前</string>
+    <string name="discover_yesterday">昨天</string>
+    <string name="discover_days_ago">%1$d 天前</string>
 </resources>

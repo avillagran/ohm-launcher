@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.*
 import android.view.accessibility.AccessibilityEvent
+import androidx.core.content.ContextCompat
 import kotlin.math.abs
 
 /**
@@ -40,6 +41,20 @@ class OhmGestureAccessibilityService : AccessibilityService() {
             }
         }
     }
+    private val gestureConfigReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == OmarchyNavigationService.ACTION_GESTURE_CONFIG_CHANGED) {
+                val enabled = intent.getBooleanExtra(OmarchyNavigationService.EXTRA_GESTURES_ENABLED, false)
+                runCatching {
+                    getSharedPreferences("ohm_gesture_service_prefs", MODE_PRIVATE)
+                        .edit()
+                        .putBoolean("gestures_enabled", enabled)
+                        .apply()
+                }
+                applyOverlaysForNavMode()
+            }
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -51,7 +66,15 @@ class OhmGestureAccessibilityService : AccessibilityService() {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_CONFIGURATION_CHANGED)
         }
-        registerReceiver(screenReceiver, filter)
+        runCatching { ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_EXPORTED) }
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                gestureConfigReceiver,
+                IntentFilter(OmarchyNavigationService.ACTION_GESTURE_CONFIG_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -90,6 +113,11 @@ class OhmGestureAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     private fun navModeIsGesture(): Boolean {
+        val userEnabled = runCatching {
+            getSharedPreferences("ohm_gesture_service_prefs", MODE_PRIVATE)
+                .getBoolean("gestures_enabled", false)
+        }.getOrDefault(false)
+        if (userEnabled) return true
         return try {
             Settings.Secure.getInt(contentResolver, "navigation_mode", 0) == 2
         } catch (_: Exception) {
@@ -128,6 +156,7 @@ class OhmGestureAccessibilityService : AccessibilityService() {
         releaseInstance()
         removeOverlays()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(gestureConfigReceiver) } catch (_: Exception) {}
         return super.onUnbind(intent)
     }
 
@@ -135,6 +164,7 @@ class OhmGestureAccessibilityService : AccessibilityService() {
         releaseInstance()
         removeOverlays()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(gestureConfigReceiver) } catch (_: Exception) {}
         super.onDestroy()
     }
 

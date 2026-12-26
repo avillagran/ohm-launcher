@@ -249,4 +249,25 @@
     <string name="world_clock_saved_locations">Lokasi tersimpan</string>
     <string name="world_clock_remove_location">Hapus lokasi</string>
     <string name="flux_wallpaper_choose">Pilih wallpaper untuk ponsel dan Omarchy</string>
+    <string name="left_page_title">Halaman kiri (-1)</string>
+    <string name="left_page_feed">Berita dan penelusuran (Ohm)</string>
+    <string name="left_page_google_app">Buka aplikasi Google</string>
+    <string name="left_page_disabled">Nonaktif</string>
+    <string name="discover_search_hint">Telusuri Google…</string>
+    <string name="discover_voice">Penelusuran suara</string>
+    <string name="discover_refresh">Muat ulang</string>
+    <string name="discover_top">Berita utama</string>
+    <string name="discover_local">Lokal</string>
+    <string name="discover_tech">Teknologi</string>
+    <string name="discover_business">Bisnis</string>
+    <string name="discover_world">Dunia</string>
+    <string name="discover_error">Tidak dapat memuat berita. Periksa koneksi Anda.</string>
+    <string name="discover_retry">Coba lagi</string>
+    <string name="discover_empty">Belum ada berita</string>
+    <string name="discover_no_app">Tidak ada aplikasi yang dapat membukanya</string>
+    <string name="discover_just_now">Baru saja</string>
+    <string name="discover_minutes_ago">%1$d mnt lalu</string>
+    <string name="discover_hours_ago">%1$d jam lalu</string>
+    <string name="discover_yesterday">Kemarin</string>
+    <string name="discover_days_ago">%1$d hari lalu</string>
 </resources>

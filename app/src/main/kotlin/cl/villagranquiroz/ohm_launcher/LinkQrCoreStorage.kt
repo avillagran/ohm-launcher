@@ -30,6 +30,7 @@ internal interface LinkQrAtomicBlobStorage {
     fun hasQuarantineFences(): Boolean
     fun clearQuarantineFences(): Boolean
 }
+/** [apiPort] and [bootstrapPort] are equal when the PC serves both on one port. */
 internal data class LinkQrPeerRecord(
     val host: String, val apiPort: Int, val bootstrapPort: Int, val serverPin: String,
     val clientPin: String, val desktopId: String, val desktopName: String, val grants: Set<String>
@@ -378,11 +379,11 @@ internal class LinkQrPeerStore(private val storage: LinkQrAtomicBlobStorage, pri
     )
 
     private fun validate(p: LinkQrPeerRecord) {
-        require(LinkQrHost.isPrivateLiteral(p.host) && p.apiPort in 1..65535 && p.bootstrapPort in 1..65535 && p.apiPort != p.bootstrapPort) { "Invalid secure peer" }
+        require(LinkQrHost.isPrivateLiteral(p.host) && p.apiPort in 1..65535 && p.bootstrapPort in 1..65535) { "Invalid secure peer" }
         require(HEX64.matches(p.serverPin) && HEX64.matches(p.clientPin) && HEX32.matches(p.desktopId)) { "Invalid secure peer" }
         require(LinkQrUnicode.isWellFormed(p.desktopName) && LinkQrUnicode.codePointCount(p.desktopName) in 1..80 &&
             p.desktopName.none { it.isISOControl() }) { "Invalid secure peer" }
-        require(p.grants.size <= 3 && p.grants.all { it in GRANTS }) { "Invalid secure peer" }
+        require(LinkQrGrantScope.accepts(p.grants)) { "Invalid secure peer" }
     }
     private fun encode(p: LinkQrPeerRecord): ByteArray = ByteArrayOutputStream().also { bytes -> DataOutputStream(bytes).use { out ->
         out.writeInt(MAGIC); out.writeInt(1); text(out, p.host, 64); out.writeInt(p.apiPort); out.writeInt(p.bootstrapPort)
@@ -395,7 +396,7 @@ internal class LinkQrPeerStore(private val storage: LinkQrAtomicBlobStorage, pri
         require(input.readInt() == MAGIC && input.readInt() == 1) { "Invalid secure peer" }
         val host = text(input, 64); val api = input.readInt(); val bootstrap = input.readInt()
         val pin = text(input, 64); val client = text(input, 64); val desktop = text(input, 32); val name = text(input, 320)
-        val count = input.readInt(); require(count in 0..3) { "Invalid secure peer" }
+        val count = input.readInt(); require(count in 0..LinkQrGrantScope.supported.size) { "Invalid secure peer" }
         val grants = LinkedHashSet<String>(); repeat(count) { require(grants.add(text(input, 32))) { "Invalid secure peer" } }
         require(input.available() == 0) { "Invalid secure peer" }
         return immutableRecord(LinkQrPeerRecord(host, api, bootstrap, pin, client, desktop, name, grants))!!.also(::validate)
@@ -411,7 +412,6 @@ internal class LinkQrPeerStore(private val storage: LinkQrAtomicBlobStorage, pri
     companion object {
         private const val MAGIC = 0x4f4c5031
         private val HEX64 = Regex("[0-9a-f]{64}"); private val HEX32 = Regex("[0-9a-f]{32}")
-        private val GRANTS = setOf("themes.read", "themes.write", "herdr.read")
     }
 }
 

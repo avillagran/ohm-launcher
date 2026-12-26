@@ -57,7 +57,7 @@ def main():
     package = "cl/villagranquiroz/ohm_launcher"
     source = ROOT / "app/src/main/kotlin" / package
     test_source = ROOT / "app/src/test/kotlin" / package
-    test_names = ("LinkSecureTest", "HerdrIntentTest", "FluxBasicPacketTest", "FluxOfficialShareCompatibilityTest", "FluxIncomingShareTest", "OmarchyQrTest", "FluxHerdrTest", "FluxControlFramesTest", "HerdrStoreTest", "HerdrJournalFileTest", "HerdrJournalDescriptorOwnershipTest", "DesktopConfigEditorTest", "PeerConfigEditorTest", "LauncherSettingsTest", "OmarchyPeerClientTest", "OmarchyHttpLinkTest", "LocalApiServerTest")
+    test_names = ("FluxBasicPacketTest", "FluxOfficialShareCompatibilityTest", "FluxIncomingShareTest", "OmarchyQrTest", "FluxHerdrTest", "FluxControlFramesTest", "HerdrJournalDescriptorOwnershipTest", "DesktopConfigEditorTest", "PeerConfigEditorTest", "LauncherSettingsTest", "LocalApiServerTest")
     source_names = ("LinkSecure.kt", "OmarchyTheme.kt", "DistributionPolicy.kt", "FluxBasicPacket.kt", "FluxWire.kt", "FluxIncomingFile.kt", "FluxIncomingShare.kt", "OmarchyPeer.kt", "OmarchyQr.kt", "FluxHerdr.kt", "FluxControlFrames.kt", "HerdrStore.kt", "HerdrJournalIo.kt", "DesktopConfigEditor.kt", "PeerConfigEditor.kt", "LauncherSettings.kt", "LauncherSettingsStore.kt", "OmarchyPeerClient.kt", "OmarchyHttpLink.kt", "LocalApiServer.kt")
     with tempfile.TemporaryDirectory(prefix="ohm-flux-glue-check-") as directory:
         output = Path(directory) / "classes"

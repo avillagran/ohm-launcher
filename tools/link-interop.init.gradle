@@ -1,0 +1,2 @@
+// The TLS version is fixed per JVM, so each interop class gets its own; they run in parallel.
+allprojects { tasks.withType(Test).configureEach { forkEvery = 1; maxParallelForks = 2; outputs.upToDateWhen { false } } }

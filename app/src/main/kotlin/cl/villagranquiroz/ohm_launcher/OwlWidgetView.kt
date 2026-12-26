@@ -270,17 +270,26 @@ internal class OwlWidgetView(
             gravity = Gravity.CENTER_VERTICAL
             val pad = dp(widget?.program?.padding ?: 12.0)
             setPadding(pad, pad, pad, pad)
+            outlineProvider = ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
             if (widget?.program?.onTap != null) setOnClickListener { runtime.tapTile() }
             tile.group = this
             rootBackground = Unset
         }
         if (root.parent !== this) { removeAllViews(); addView(root, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
-        widget?.program?.background?.let { ev ->
-            val value = runCatching { val r = checkNotNull(runtime); r.budget.eval(ev, r.root) }.getOrNull()
+        val tileRadius = dp(12.0).toFloat()
+        val bgExpr = widget?.program?.background
+        if (bgExpr != null) {
+            val value = runCatching { val r = checkNotNull(runtime); r.eval(bgExpr, r.root, "background") }.getOrNull()
             if (value != rootBackground) {
                 rootBackground = value
-                root.background = backgroundDrawable(value, dp(12.0).toFloat())
+                root.background = backgroundDrawable(value, tileRadius) ?: defaultTileCardDrawable(tileRadius)
+                root.invalidateOutline()
             }
+        } else if (rootBackground !== DefaultTileCard) {
+            rootBackground = DefaultTileCard
+            root.background = defaultTileCardDrawable(tileRadius)
+            root.invalidateOutline()
         }
         try {
             tile.show(tree)
@@ -299,9 +308,25 @@ internal class OwlWidgetView(
         surface.show(nodes)
     }
 
+    private fun defaultTileCardDrawable(radius: Float): GradientDrawable {
+        val bg = palette("background") ?: 0xFF1A1B26.toInt()
+        val border = palette("border") ?: 0xFF414868.toInt()
+        val effectiveRadius = if (OmarchyUiTheme.currentPalette?.hasSquareCorners == true) 0f else radius
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor((bg and 0x00FFFFFF) or (0xDC shl 24))
+            cornerRadius = effectiveRadius
+            setStroke(dp(1.0).coerceAtLeast(1), (border and 0x00FFFFFF) or (0x99 shl 24))
+        }
+    }
+
     private fun showScreen(open: Boolean) {
         if (!open) { screenDialog?.dismiss(); return }
         if (screenDialog?.isShowing == true) return
+        val bg = palette("background") ?: 0xFF1A1B26.toInt()
+        val fg = palette("foreground") ?: 0xFFC0CAF5.toInt()
+        val accent = palette("accent") ?: 0xFF7AA2F7.toInt()
+        val border = palette("border") ?: 0xFF414868.toInt()
         val surface = Surface(inScreen = true)
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -321,17 +346,75 @@ internal class OwlWidgetView(
         body.addView(column)
         screen = surface
         fillScreen(surface)
+
+        val dialogRoot = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val corner = if (OmarchyUiTheme.currentPalette?.hasSquareCorners == true) 0f else dp(14.0).toFloat()
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor((bg and 0x00FFFFFF) or (0xF2 shl 24))
+                cornerRadius = corner
+                setStroke(dp(1.0).coerceAtLeast(1), (border and 0x00FFFFFF) or (0xBB shl 24))
+            }
+        }
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16.0), dp(14.0), dp(12.0), dp(10.0))
+        }
+        val titleView = TextView(context).apply {
+            text = runtime?.screenTitle() ?: this@OwlWidgetView.id
+            typeface = Typeface.MONOSPACE
+            textSize = 15f
+            setTextColor(fg)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val closeBtn = TextView(context).apply {
+            text = "✕"
+            typeface = Typeface.MONOSPACE
+            textSize = 16f
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            setPadding(dp(10.0), dp(4.0), dp(10.0), dp(4.0))
+            setOnClickListener { screenDialog?.dismiss() }
+        }
+        header.addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(closeBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val divider = View(context).apply {
+            setBackgroundColor((border and 0x00FFFFFF) or (0x66 shl 24))
+        }
+        val scroller = ScrollView(context).apply {
+            isFillViewport = true
+            addView(body, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        dialogRoot.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        dialogRoot.addView(divider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1.0).coerceAtLeast(1)))
+        dialogRoot.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
         screenDialog = AlertDialog.Builder(context)
-            .setTitle(runtime?.screenTitle() ?: id)
-            .setView(ScrollView(context).apply { addView(body) })
-            .setPositiveButton(android.R.string.ok, null)
+            .setView(dialogRoot)
             .setOnDismissListener {
                 surface.clear()
                 screen = null
                 screenDialog = null
                 runtime?.act("close", emptyList())
             }
-            .show()
+            .create().also { dialog ->
+                dialog.show()
+                dialog.window?.apply {
+                    setBackgroundDrawableResource(android.R.color.transparent)
+                    val metrics = resources.displayMetrics
+                    val w = (metrics.widthPixels * 0.90f).roundToInt()
+                    val maxH = (metrics.heightPixels * 0.78f).roundToInt()
+                    setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    dialogRoot.post {
+                        if (dialogRoot.height > maxH) {
+                            setLayout(w, maxH)
+                        }
+                    }
+                }
+            }
     }
 
     /** One place nodes are shown (the tile or its screen): the views mounted there and whether a finger is down. */
@@ -1012,6 +1095,9 @@ internal class OwlWidgetView(
 
     /** No value yet (distinct from a null one). */
     private object Unset
+
+    /** Sentinel marking that the default Omalauncher framed glass card is applied. */
+    private object DefaultTileCard
 
     private companion object {
         const val TICK_NANOS = 1_000_000_000L / 60

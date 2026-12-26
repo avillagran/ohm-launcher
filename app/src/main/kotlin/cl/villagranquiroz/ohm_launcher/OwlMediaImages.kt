@@ -62,6 +62,15 @@ internal object OwlMediaImages {
         return null
     }
 
+    fun trimMemory(evictAll: Boolean) {
+        if (evictAll) {
+            bitmaps.evictAll()
+            icons.evictAll()
+        } else {
+            bitmaps.trimToSize(CACHE_BYTES / 2)
+        }
+    }
+
     /** A fresh drawable of [packageName]'s launcher icon (one per view), or null if not installed/visible. */
     fun appIcon(context: Context, packageName: String): Drawable? {
         icons.get(packageName)?.let { return it.newDrawable(context.resources) }

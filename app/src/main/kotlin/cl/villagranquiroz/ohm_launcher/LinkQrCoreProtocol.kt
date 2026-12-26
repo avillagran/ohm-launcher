@@ -123,7 +123,6 @@ internal object LinkQrStandardBase64 {
 internal object LinkQrProtocol {
     const val MAX_FRAME_BYTES = 262_144
     private val uuidV4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
-    private val grants = setOf("themes.read", "themes.write", "herdr.read", LinkQrT3EnvOps.GRANT)
     private val operations = setOf("pair.begin", "pair.status", "link.status", "link.endpoints", "link.forget", "themes.catalog", "themes.asset", "themes.select", "herdr.catalog", "herdr.preview",
         "herdr.control.start", "herdr.control.step", "herdr.control.release",
         LinkQrT3EnvOps.OP_LIST, LinkQrT3EnvOps.OP_UPSERT, LinkQrT3EnvOps.OP_DELETE)
@@ -151,7 +150,7 @@ internal object LinkQrProtocol {
                 require(name != null && LinkQrUnicode.isWellFormed(name) && LinkQrUnicode.codePointCount(name) in 1..80 &&
                     name.none { it.isISOControl() }) { "Invalid Link parameters" }
                 val requested = params["grants"] as? List<*>
-                require(requested != null && requested.size == requested.toSet().size && requested.all { it is String && it in grants }) { "Invalid Link parameters" }
+                require(requested != null && LinkQrGrantScope.accepts(requested)) { "Invalid Link parameters" }
             }
             "pair.status" -> {
                 exact("attempt")

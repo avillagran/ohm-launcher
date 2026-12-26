@@ -248,4 +248,25 @@
     <string name="world_clock_saved_locations">Saved locations</string>
     <string name="world_clock_remove_location">Remove location</string>
     <string name="flux_wallpaper_choose">Choose wallpaper for phone and Omarchy</string>
+    <string name="left_page_title">Left page (-1)</string>
+    <string name="left_page_feed">News and search (Ohm)</string>
+    <string name="left_page_google_app">Open Google app</string>
+    <string name="left_page_disabled">Disabled</string>
+    <string name="discover_search_hint">Search Google…</string>
+    <string name="discover_voice">Voice search</string>
+    <string name="discover_refresh">Refresh</string>
+    <string name="discover_top">Headlines</string>
+    <string name="discover_local">Local</string>
+    <string name="discover_tech">Technology</string>
+    <string name="discover_business">Business</string>
+    <string name="discover_world">World</string>
+    <string name="discover_error">Couldn’t load the news. Check your connection.</string>
+    <string name="discover_retry">Retry</string>
+    <string name="discover_empty">No news right now</string>
+    <string name="discover_no_app">No app can open this</string>
+    <string name="discover_just_now">Just now</string>
+    <string name="discover_minutes_ago">%1$d min ago</string>
+    <string name="discover_hours_ago">%1$d h ago</string>
+    <string name="discover_yesterday">Yesterday</string>
+    <string name="discover_days_ago">%1$d d ago</string>
 </resources>

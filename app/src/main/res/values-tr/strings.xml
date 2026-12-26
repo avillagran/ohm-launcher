@@ -248,4 +248,25 @@
     <string name="world_clock_saved_locations">Kayıtlı konumlar</string>
     <string name="world_clock_remove_location">Konumu kaldır</string>
     <string name="flux_wallpaper_choose">Telefon ve Omarchy için duvar kağıdı seç</string>
+    <string name="left_page_title">Sol sayfa (-1)</string>
+    <string name="left_page_feed">Haberler ve arama (Ohm)</string>
+    <string name="left_page_google_app">Google uygulamasını aç</string>
+    <string name="left_page_disabled">Devre dışı</string>
+    <string name="discover_search_hint">Google’da ara…</string>
+    <string name="discover_voice">Sesli arama</string>
+    <string name="discover_refresh">Yenile</string>
+    <string name="discover_top">Manşetler</string>
+    <string name="discover_local">Yerel</string>
+    <string name="discover_tech">Teknoloji</string>
+    <string name="discover_business">Ekonomi</string>
+    <string name="discover_world">Dünya</string>
+    <string name="discover_error">Haberler yüklenemedi. Bağlantınızı kontrol edin.</string>
+    <string name="discover_retry">Tekrar dene</string>
+    <string name="discover_empty">Şu anda haber yok</string>
+    <string name="discover_no_app">Bunu açabilecek uygulama yok</string>
+    <string name="discover_just_now">Az önce</string>
+    <string name="discover_minutes_ago">%1$d dk önce</string>
+    <string name="discover_hours_ago">%1$d sa önce</string>
+    <string name="discover_yesterday">Dün</string>
+    <string name="discover_days_ago">%1$d gün önce</string>
 </resources>

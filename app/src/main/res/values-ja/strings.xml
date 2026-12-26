@@ -249,4 +249,25 @@
     <string name="world_clock_saved_locations">保存した場所</string>
     <string name="world_clock_remove_location">場所を削除</string>
     <string name="flux_wallpaper_choose">スマートフォンと Omarchy の壁紙を選択</string>
+    <string name="left_page_title">左ページ (-1)</string>
+    <string name="left_page_feed">ニュースと検索 (Ohm)</string>
+    <string name="left_page_google_app">Google アプリを開く</string>
+    <string name="left_page_disabled">無効</string>
+    <string name="discover_search_hint">Google で検索…</string>
+    <string name="discover_voice">音声検索</string>
+    <string name="discover_refresh">更新</string>
+    <string name="discover_top">トップニュース</string>
+    <string name="discover_local">国内</string>
+    <string name="discover_tech">テクノロジー</string>
+    <string name="discover_business">ビジネス</string>
+    <string name="discover_world">世界</string>
+    <string name="discover_error">ニュースを読み込めませんでした。接続を確認してください。</string>
+    <string name="discover_retry">再試行</string>
+    <string name="discover_empty">現在ニュースはありません</string>
+    <string name="discover_no_app">開けるアプリがありません</string>
+    <string name="discover_just_now">たった今</string>
+    <string name="discover_minutes_ago">%1$d 分前</string>
+    <string name="discover_hours_ago">%1$d 時間前</string>
+    <string name="discover_yesterday">昨日</string>
+    <string name="discover_days_ago">%1$d 日前</string>
 </resources>

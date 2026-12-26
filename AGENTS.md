@@ -133,15 +133,13 @@ Checks ligeros: `python3 tools/validate_flux_glue.py --bindings`; `git diff --ch
 On 2026-11-05 `LinuxGuestInstallerTest` planted a fixture symlink `case/escape -> /` and then cleaned
 up with `File.deleteRecursively()`, which follows links: it wiped `/home/node` on NODE, twice.
 
-- Tests never delete directory trees: no `File.deleteRecursively()`, `rm -rf`, `Files.walk` deletes or
-  any link-following delete. `deleteTreeNoFollow()` is a deliberate no-op; test temp files stay under
-  `app/build/test-sandbox` and go away with `gradle clean`. Production code uses `LinuxGuestFs.deleteTree`.
-- The Linux-guest host tests (`LinuxGuestInstallerTest`, `OwlLinuxGuestTest`, `OwlLinuxSourcesTest`) were removed
-  after the incident: they planted links to real host paths and ran the host's bash. Do not recreate tests that
-  extract real rootfs archives, link to host paths or run host shells.
-- Symlink/path-traversal fixtures must point at a `TemporaryFolder` directory, never at `/`, `$HOME`
-  or any real host path.
-- Unit tests run sandboxed (`HOME`/`java.io.tmpdir` under `build/test-sandbox`); do not bypass it with
-  hand-made `java -cp` harnesses outside Gradle.
+- **ZERO FILE CREATION OR DELETION IN TESTS (USER MANDATE, 2026-12-20 — ABSOLUTE):**
+  ALL tests that create or delete files/directories on disk (`TemporaryFolder`, `Files.create*`,
+  `File.createTempFile`, `mkdir`/`mkdirs`, `writeText`/`writeBytes`, `FileOutputStream`, `File.delete`,
+  `deleteRecursively`, `tempfile`, `shutil`, etc.) were permanently deleted. **NEVER** write, re-add,
+  or run any test that creates or deletes files or directories on the filesystem. Tests MUST be 100%
+  in-memory (or strictly read-only against existing repo assets/resources).
+- Production code uses `LinuxGuestFs.deleteTree` with safe no-follow semantics; unit tests must NEVER
+  touch the host filesystem for writes or deletes.
 - If files disappear unexpectedly while running anything, stop immediately and tell the user. Never
   re-run the command, and never retry it through another runner.

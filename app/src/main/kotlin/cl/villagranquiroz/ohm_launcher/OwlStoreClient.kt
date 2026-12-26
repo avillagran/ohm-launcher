@@ -1,5 +1,8 @@
 package cl.villagranquiroz.ohm_launcher
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
 import dev.omalauncher.widgets.lang.Compiler
 import dev.omalauncher.widgets.market.Catalog
 import dev.omalauncher.widgets.market.CatalogEntry
@@ -63,8 +66,8 @@ internal class OwlStoreClient(
     }
 
     fun status(entry: CatalogEntry): Status = when {
-        entry.needsLinux -> Status.NeedsLinux
         !entry.supported -> Status.NeedsNewerLauncher(entry.owl)
+        entry.needsLinux && !OwlModules.runsLinux -> Status.NeedsLinux
         else -> try {
             OwlWidgetProgram.compile(source(entry).toString(Charsets.UTF_8).removePrefix("﻿"))
             Status.Compatible
@@ -73,6 +76,46 @@ internal class OwlStoreClient(
         } catch (error: Exception) {
             Status.Failed(error.message.orEmpty().take(160).ifBlank { error.javaClass.simpleName })
         }
+    }
+
+    /** Instant status check without downloading the widget source over the network. */
+    fun quickStatus(entry: CatalogEntry): Status? = when {
+        !entry.supported -> Status.NeedsNewerLauncher(entry.owl)
+        entry.needsLinux && !OwlModules.runsLinux -> Status.NeedsLinux
+        else -> {
+            val sha = entry.sha256.lowercase()
+            val cached = if (SHA256.matches(sha)) File(cache, "src/$sha.owl") else null
+            if (cached != null && cached.isFile) status(entry) else null
+        }
+    }
+
+    /** Loads and downsamples a catalog preview image, using memory LRU and disk cache. */
+    fun previewBitmap(relativePath: String, targetW: Int, targetH: Int): Bitmap? {
+        val safeW = targetW.coerceIn(64, 1280)
+        val safeH = targetH.coerceIn(64, 1280)
+        val cacheKey = "$relativePath@${safeW}x$safeH"
+        previewCache.get(cacheKey)?.let { return it }
+        return runCatching {
+            val url = resolve(relativePath)
+            val diskName = sha256(relativePath.toByteArray(Charsets.UTF_8))
+            val diskFile = File(cache, "previews/$diskName.img")
+            val bytes = if (diskFile.isFile) {
+                diskFile.readBytes()
+            } else {
+                fetch(url, MAX_PREVIEW_BYTES).also { writeAtomically(diskFile, it) }
+            }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= safeW && bounds.outHeight / (sample * 2) >= safeH) {
+                sample *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.also { bmp ->
+                previewCache.put(cacheKey, bmp)
+            }
+        }.getOrNull()
     }
 
     /** Every catalog entry with its status; compatible widgets first. */
@@ -124,9 +167,19 @@ internal class OwlStoreClient(
         const val REPO = "SimonSchubert/omarchy-widgets"
         private const val STALE_MS = 60 * 60 * 1000L
         private const val MAX_CATALOG_BYTES = 8 shl 20
+        private const val MAX_PREVIEW_BYTES = 4 shl 20
+        private const val PREVIEW_CACHE_BYTES = 8 shl 20
         private const val PARALLEL_DOWNLOADS = 4
         private const val ITEM_TIMEOUT_SECONDS = 60L
         private val SHA256 = Regex("[0-9a-f]{64}")
+
+        private val previewCache = object : LruCache<String, Bitmap>(PREVIEW_CACHE_BYTES) {
+            override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount.coerceAtLeast(1)
+        }
+
+        fun trimMemory(evictAll: Boolean) {
+            if (evictAll) previewCache.evictAll() else previewCache.trimToSize(PREVIEW_CACHE_BYTES / 2)
+        }
 
         val languageLevel: Int get() = Compiler.LEVEL
 

@@ -249,4 +249,25 @@
     <string name="world_clock_saved_locations">सहेजे गए स्थान</string>
     <string name="world_clock_remove_location">स्थान हटाएँ</string>
     <string name="flux_wallpaper_choose">फ़ोन और Omarchy के लिए वॉलपेपर चुनें</string>
+    <string name="left_page_title">बायाँ पेज (-1)</string>
+    <string name="left_page_feed">समाचार और खोज (Ohm)</string>
+    <string name="left_page_google_app">Google ऐप खोलें</string>
+    <string name="left_page_disabled">बंद</string>
+    <string name="discover_search_hint">Google पर खोजें…</string>
+    <string name="discover_voice">बोलकर खोजें</string>
+    <string name="discover_refresh">रीफ़्रेश करें</string>
+    <string name="discover_top">मुख्य समाचार</string>
+    <string name="discover_local">स्थानीय</string>
+    <string name="discover_tech">तकनीक</string>
+    <string name="discover_business">कारोबार</string>
+    <string name="discover_world">दुनिया</string>
+    <string name="discover_error">समाचार लोड नहीं हो सके। अपना कनेक्शन जाँचें।</string>
+    <string name="discover_retry">फिर कोशिश करें</string>
+    <string name="discover_empty">अभी कोई समाचार नहीं</string>
+    <string name="discover_no_app">इसे कोई ऐप नहीं खोल सकता</string>
+    <string name="discover_just_now">अभी</string>
+    <string name="discover_minutes_ago">%1$d मिनट पहले</string>
+    <string name="discover_hours_ago">%1$d घंटे पहले</string>
+    <string name="discover_yesterday">कल</string>
+    <string name="discover_days_ago">%1$d दिन पहले</string>
 </resources>

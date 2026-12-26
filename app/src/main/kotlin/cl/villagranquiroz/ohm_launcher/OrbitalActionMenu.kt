@@ -34,6 +34,7 @@ internal object NerdGlyph {
     const val STORAGE = "\uF0A0"
     const val CHECK = "\uF00C"
     const val SQUARE = "\uF0C8"
+    const val SQUARE_EMPTY = "\uF096"
     const val CHECK_SQUARE = "\uF14A"
     const val EXPAND = "\uF065"
     const val COMPRESS = "\uF066"

@@ -248,4 +248,25 @@
     <string name="world_clock_saved_locations">已儲存的地點</string>
     <string name="world_clock_remove_location">移除地點</string>
     <string name="flux_wallpaper_choose">為手機和 Omarchy 選擇桌布</string>
+    <string name="left_page_title">左側頁面 (-1)</string>
+    <string name="left_page_feed">新聞與搜尋 (Ohm)</string>
+    <string name="left_page_google_app">開啟 Google 應用程式</string>
+    <string name="left_page_disabled">已停用</string>
+    <string name="discover_search_hint">在 Google 中搜尋…</string>
+    <string name="discover_voice">語音搜尋</string>
+    <string name="discover_refresh">重新整理</string>
+    <string name="discover_top">頭條</string>
+    <string name="discover_local">本地</string>
+    <string name="discover_tech">科技</string>
+    <string name="discover_business">商業</string>
+    <string name="discover_world">國際</string>
+    <string name="discover_error">無法載入新聞，請檢查網路連線。</string>
+    <string name="discover_retry">重試</string>
+    <string name="discover_empty">目前沒有新聞</string>
+    <string name="discover_no_app">沒有可開啟此內容的應用程式</string>
+    <string name="discover_just_now">剛剛</string>
+    <string name="discover_minutes_ago">%1$d 分鐘前</string>
+    <string name="discover_hours_ago">%1$d 小時前</string>
+    <string name="discover_yesterday">昨天</string>
+    <string name="discover_days_ago">%1$d 天前</string>
 </resources>

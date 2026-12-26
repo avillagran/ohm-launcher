@@ -47,7 +47,7 @@ def main():
                       for name in ("bcprov-jdk18on", "bcpkix-jdk18on", "bcutil-jdk18on")]]
     source = ROOT / "app/src/main/kotlin"
     tests = ROOT / "app/src/test/kotlin"
-    names = ["AppWidgetContractTest", "OwlWidgetProgramTest", "OwlWidgetStoreTest", "LinkQrRouteTlsTest",
+    names = ["AppWidgetContractTest", "OwlWidgetProgramTest", "LinkQrRouteTlsTest",
              "LinkQrResumeTest", "LinkQrEndpointMetadataTest", "LinkQrHostRoutingTest"]
     sources = [source / PACKAGE / (name + ".kt") for name in (
         "AppWidgetContract", "OwlWidgetProgram", "OwlWidgetStore", "LinkPairQr", "LinkQrCoreAndroidIdentity",

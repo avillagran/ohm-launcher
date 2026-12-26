@@ -21,6 +21,21 @@ class LauncherSettingsTest {
         assertEquals("rotated", LauncherSettings.parse(replaced.toJson()).omarchyPeer!!.token)
     }
     @Test
+    fun leftPageModeDefaultsToTheFeedAndRoundTripsWithoutLosingOtherFields() {
+        assertEquals(LeftPageMode.OHM_FEED, LauncherSettings.parse("{}").leftPageMode)
+        for (invalid in listOf(""""unknown"""", """"GOOGLE_APP"""", "7", "null")) {
+            assertEquals(LeftPageMode.OHM_FEED, LauncherSettings.parse("""{"leftPageMode":$invalid}""").leftPageMode)
+        }
+        for (mode in LeftPageMode.entries) {
+            val json = LauncherSettings.parse("""{"futureField":{"a":1}}""").copy(leftPageMode = mode).toJson()
+            assertEquals(mode.wireValue, json.getString("leftPageMode"))
+            assertEquals(1, json.getJSONObject("futureField").getInt("a"))
+            assertEquals(mode, LauncherSettings.parse(json.toString()).leftPageMode)
+        }
+        assertEquals(listOf("ohm_feed", "google_app", "disabled"), LeftPageMode.entries.map { it.wireValue })
+    }
+
+    @Test
     fun movingLauncherBarsChangesOnlyTheSelectedBarEdge() {
         val initial = LauncherSettings.parse("{}")
 

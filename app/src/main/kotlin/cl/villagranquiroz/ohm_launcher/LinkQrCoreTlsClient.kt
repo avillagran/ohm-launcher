@@ -379,10 +379,7 @@ internal class LinkQrTlsClient private constructor(
         }
     }
 
-    private fun validGrants(values: List<*>?): Boolean {
-        val supported = setOf("themes.read", "themes.write", "herdr.read", LinkQrT3EnvOps.GRANT)
-        return values != null && values.size <= 4 && values.size == values.toSet().size && values.all { it is String && it in supported }
-    }
+    private fun validGrants(values: List<*>?): Boolean = values != null && LinkQrGrantScope.accepts(values)
     private fun validName(value: Any?): Boolean = (value as? String)?.let {
         LinkQrUnicode.isWellFormed(it) && LinkQrUnicode.codePointCount(it) in 1..80 && it.none { c -> c.isISOControl() }
     } == true

@@ -103,6 +103,24 @@ class OmarchyPeerClient(
 
     fun probe(peer: OmarchyPeer): Boolean = probeStatus(peer) == true
 
+    /**
+     * Outbound-only authenticated check against the Omarchy PC (no local LAN callback server
+     * required — used by Google Play builds for theme/wallpaper sync and explicit text sharing).
+     */
+    fun probeHttpResult(peer: OmarchyPeer): OmarchyHttpResult {
+        if (peer.token.isBlank()) return OmarchyHttpResult.UNAUTHORIZED
+        return request(peer, "GET", "/omarchy/theme") { code, response ->
+            when {
+                code == 401 || code == 403 -> OmarchyHttpResult.UNAUTHORIZED
+                code in 500..599 -> OmarchyHttpResult.UNREACHABLE
+                code !in 200..299 -> OmarchyHttpResult.INVALID_RESPONSE
+                runCatching { OmarchyThemePalette.parse(JSONObject(response)).colors.isNotEmpty() }
+                    .getOrDefault(false) -> OmarchyHttpResult.CONNECTED
+                else -> OmarchyHttpResult.INVALID_RESPONSE
+            }
+        } ?: OmarchyHttpResult.UNREACHABLE
+    }
+
     /** Explicit user share; the desktop accepts this on its authenticated clipboard endpoint. */
     fun sendText(peer: OmarchyPeer, text: String): Boolean {
         if (peer.token.isBlank() || text.isBlank() || text.toByteArray(StandardCharsets.UTF_8).size > 64 * 1024) return false

@@ -46,6 +46,17 @@ enum class FavoritesBarMode(val wireValue: String) {
     }
 }
 
+/** What swiping right on the first desktop does. */
+enum class LeftPageMode(val wireValue: String) {
+    OHM_FEED("ohm_feed"),
+    GOOGLE_APP("google_app"),
+    DISABLED("disabled");
+
+    companion object {
+        fun fromWireValue(value: Any?): LeftPageMode? = entries.firstOrNull { it.wireValue == value }
+    }
+}
+
 data class ControlPosition(val dx: Double, val dy: Double)
 
 /** Typed effective settings backed by the original JSON for lossless extension-field updates. */
@@ -85,6 +96,7 @@ data class LauncherSettings(
     val omiVisible: Boolean = true,
     val omiBadgeStyle: String = OmiBadgePolicy.STYLE_BALLOON,
     val omiPos: ControlPosition = ControlPosition(0.90, 0.78),
+    val leftPageMode: LeftPageMode = LeftPageMode.OHM_FEED,
 ) {
     val effectiveFavoritesBarMode: FavoritesBarMode
         get() = favoritesBarMode ?: when (favoritesBarPosition) {
@@ -131,6 +143,7 @@ data class LauncherSettings(
         position.put("dy", omarchyControlPosition.dy)
         result.put("omarchyControlPos", position)
 
+        result.put("leftPageMode", leftPageMode.wireValue)
         result.put("omiVisible", omiVisible)
         result.put("omiBadgeStyle", OmiBadgePolicy.normalize(omiBadgeStyle))
         val omiPosition = result.optJSONObject("omiPos") ?: JSONObject()
@@ -203,6 +216,7 @@ data class LauncherSettings(
                     dx = OmiDragPolicy.clampX(omiPosition?.finiteNumber("dx") ?: 0.90),
                     dy = OmiDragPolicy.clampY(omiPosition?.finiteNumber("dy") ?: 0.78),
                 ),
+                leftPageMode = LeftPageMode.fromWireValue(root.opt("leftPageMode")) ?: LeftPageMode.OHM_FEED,
             )
         }
 

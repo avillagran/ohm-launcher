@@ -23,9 +23,8 @@ import android.view.WindowManager
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * In-place QR live scanner (Camera2 + TextureView). Extracted from
- * LinkQrScannerActivity so panels can embed scanning without launching a new
- * window. Frames stay in memory; only payloads accepted by the filter are
+ * In-place QR live scanner (Camera2 + TextureView), so panels can embed
+ * scanning without launching a new window. Frames stay in memory; only payloads accepted by the filter are
  * delivered, once.
  */
 internal class LinkQrLiveScannerView(
@@ -132,7 +131,7 @@ internal class LinkQrLiveScannerView(
                 val image = runCatching { reader.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
                 try {
                     val now = SystemClock.elapsedRealtime()
-                    if (lease != generation || !active || completed || pendingResult.get() || now - lastDecode < 300) return@setOnImageAvailableListener
+                    if (lease != generation || !active || completed || pendingResult.get() || now - lastDecode < 120) return@setOnImageAvailableListener
                     lastDecode = now
                     val plane = image.planes.first()
                     val buffer = plane.buffer.duplicate()
@@ -176,6 +175,7 @@ internal class LinkQrLiveScannerView(
                                     val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                                         targets.forEach(::addTarget)
                                         autofocus?.let { set(CaptureRequest.CONTROL_AF_MODE, it) }
+                                        tuneForScreenCode(characteristics)
                                     }
                                     configured.setRepeatingRequest(request.build(), null, mainHandler)
                                 } catch (_: Exception) { failCamera(lease) }
@@ -188,6 +188,28 @@ internal class LinkQrLiveScannerView(
                 override fun onError(camera: CameraDevice, error: Int) { camera.close(); failCamera(lease) }
             }, mainHandler)
         } catch (_: Exception) { closeCamera(); failCamera(generation) }
+    }
+
+    /**
+     * A code on a bright screen in a dark room: expose for the middle of the frame, darker than the
+     * average, and hold the frame rate so hand movement does not smear the modules.
+     */
+    private fun CaptureRequest.Builder.tuneForScreenCode(camera: CameraCharacteristics) {
+        camera[CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES]
+            ?.filter { it.upper <= 30 }
+            ?.maxWithOrNull(compareBy({ it.lower }, { it.upper }))
+            ?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+        val step = camera[CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP]?.toFloat() ?: 0f
+        val range = camera[CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE]
+        if (step > 0f && range != null) {
+            set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, range.clamp(Math.round(-1f / step)))
+        }
+        val sensor = camera[CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE] ?: return
+        val middle = android.graphics.Rect(sensor).apply { inset(sensor.width() * 3 / 10, sensor.height() * 3 / 10) }
+        val area = arrayOf(android.hardware.camera2.params.MeteringRectangle(middle,
+            android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX))
+        if ((camera[CameraCharacteristics.CONTROL_MAX_REGIONS_AE] ?: 0) > 0) set(CaptureRequest.CONTROL_AE_REGIONS, area)
+        if ((camera[CameraCharacteristics.CONTROL_MAX_REGIONS_AF] ?: 0) > 0) set(CaptureRequest.CONTROL_AF_REGIONS, area)
     }
 
     @Suppress("DEPRECATION")

@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.LauncherApps
 import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -19,6 +20,8 @@ import android.os.Environment
 import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
+import android.os.UserHandle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -95,6 +98,8 @@ class MainActivity : AppCompatActivity() {
         session.wallpaperIsLive() && fluxLivePeers[session.id]===session
 
     private val wallpaperStates=ConcurrentHashMap<FluxSession,FluxWallpaperState>()
+    @Volatile internal var secureLinkPeer: LinkQrPeerRecord? = null
+        private set
     private var openingBackgroundGallery: FluxSession? = null
     private val fluxBackgroundGallery: FluxBackgroundGallery<FluxSession> by lazy { FluxBackgroundGallery<FluxSession>(
         allowed = ::wallpaperAllowed,
@@ -163,6 +168,42 @@ class MainActivity : AppCompatActivity() {
         catch (e: Exception) { work.cancel(false); throw e }
         File(path).nameWithoutExtension.takeIf { Regex("[0-9a-f]{64}").matches(it) }?.let {
             android.util.Log.i("OhmFlux", "Wallpaper committed sha256=$it")
+        }
+    }
+
+    private val kalmeSummaryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == OhmKalmeContract.ACTION_SUMMARY_CHANGED && ::root.isInitialized && !isDestroyed) {
+                refreshKalmeState()
+            }
+        }
+    }
+
+    private val appsReload = AppsReloadCoordinator(
+        schedule = { task, delayMs -> mainHandler.postDelayed(task, delayMs) },
+        unschedule = { task -> mainHandler.removeCallbacks(task) },
+        background = { task -> appCatalogIo.execute(task) },
+        main = { task -> mainHandler.post(task) },
+        query = {
+            runCatching { AppCatalog.query(applicationContext) }
+                .onFailure { android.util.Log.w("OhmAppCatalog", "Unable to query installed apps", it) }
+                .getOrNull()
+        },
+        onApps = { apps, changedPackages -> root.submitApps(apps, changedPackages) },
+    )
+    private val packageCallback = object : LauncherApps.Callback() {
+        override fun onPackageAdded(packageName: String, user: UserHandle) = changed(user, packageName)
+        override fun onPackageRemoved(packageName: String, user: UserHandle) = changed(user, packageName)
+        override fun onPackageChanged(packageName: String, user: UserHandle) = changed(user, packageName)
+        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+            changed(user, *packageNames)
+        override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+            changed(user, *packageNames)
+
+        private fun changed(user: UserHandle, vararg packageNames: String) {
+            // AppCatalog lists only the current user and never this launcher itself.
+            if (user != Process.myUserHandle()) return
+            packageNames.filterNot { it == packageName }.forEach(::scheduleAppsReload)
         }
     }
 
@@ -495,22 +536,32 @@ class MainActivity : AppCompatActivity() {
             IntentFilter(OmarchyNavigationService.ACTION_STATE_CHANGED).apply { addAction(O3JobNotifications.ACTION_CHANGED) },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        ContextCompat.registerReceiver(
+            this,
+            kalmeSummaryReceiver,
+            IntentFilter(OhmKalmeContract.ACTION_SUMMARY_CHANGED),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (fluxTouchpadView != null) { closeFluxTouchpad(); return }
                 if (::quakePanel.isInitialized && quakePanel.visibility == View.VISIBLE) { showQuake(false); return }
                 if (root.handleBackPressed()) return
+                // A Home launcher must never finish itself on Back press.
+                if (isDefaultLauncher() || fluxHomeOwner || isTaskRoot) return
                 isEnabled = false
                 onBackPressedDispatcher.onBackPressed()
                 isEnabled = true
             }
         })
-        runCatching {
-            val installer = EmbeddedToolsInstaller(filesDir, assets::open)
-            if (distributionPolicy.playStore) installer.removeInstalledTools()
-            else installer.install(Build.SUPPORTED_ABIS.toList())
-        }.onFailure { error ->
-            android.util.Log.e("OhmLauncher", "Unable to install embedded tools", error)
+        io.execute {
+            runCatching {
+                val installer = EmbeddedToolsInstaller(filesDir, assets::open)
+                if (distributionPolicy.playStore) installer.removeInstalledTools()
+                else installer.install(Build.SUPPORTED_ABIS.toList())
+            }.onFailure { error ->
+                android.util.Log.e("OhmLauncher", "Unable to install embedded tools", error)
+            }
         }
         bleScanner = OmarchyBleScanner(this)
         appWidgetHost = AndroidAppWidgetHostController(this)
@@ -531,74 +582,15 @@ class MainActivity : AppCompatActivity() {
         }
         lifecycle.addObserver(appWidgetHost)
         root.appWidgetHostController = appWidgetHost
-        quakeTerminal = TermuxQuakeTerminalView(this).apply {
-            onClose = { showQuake(false) }
-            onLaunchFailure = { error ->
-                android.util.Log.e("OhmQuake", "phone_terminal_launch_failed=${error.javaClass.simpleName}")
-                Toast.makeText(this@MainActivity, R.string.quake_terminal_failed, Toast.LENGTH_LONG).show()
-            }
-        }
-        quakeHerdrTerminal = TermuxQuakeTerminalView(this).apply {
-            onClose = ::confirmQuakeDisconnect
-            onLaunchFailure = {
-                Toast.makeText(this@MainActivity, R.string.quake_terminal_failed, Toast.LENGTH_LONG).show()
-            }
-        }
         // Optional Linux guest for OWL widgets: file checks only; terminal(...) opens in Quake.
         OwlLinuxModule.attach(applicationContext)
         val linuxTerminalHost = OwlLinuxTerminalHost { launch, title -> openLinuxTerminal(launch, title) }
         owlLinuxTerminalHost = linuxTerminalHost
         OwlLinuxModule.terminalHost = linuxTerminalHost
-        val herdrWorkspace = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-        quakeTargetHeader = TextView(this).apply {
-            setTextColor(OmarchyUiTheme.color("foreground", Color.WHITE))
-            textSize = 13f
-            setPadding(12, 6, 12, 6)
-        }
-        quakeRuntimePane = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            addView(quakeTargetHeader, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(quakeHerdrTerminal, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        }
-
-        herdrWorkspace.addView(quakeRuntimePane, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        quakePanel = QuakeCommandCenterView(this, quakeTerminal, herdrWorkspace,
-            getString(R.string.quake_phone_shell), getString(R.string.quake_hosts_title)).apply {
-            visibility = View.GONE
-            onClose = { showQuake(false) }
-            onWorkspaceSelected = { workspace ->
-                if (workspace == QuakeWorkspace.HERDR) quakeTerminal.hideKeyboard() else quakeHerdrTerminal.hideKeyboard()
-                if (visibility == View.VISIBLE) focusQuakeWorkspace()
-            }
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(quakePanel) { view, insets ->
-            val statusBar = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            val imeHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            view.setPadding(0, statusBar, 0, 0)
-            val panelHeight = QuakePanelGeometry.height(
-                screenHeight = resources.displayMetrics.heightPixels,
-                statusBar = statusBar,
-                imeHeight = imeHeight,
-            )
-            if (view.layoutParams?.height != panelHeight && panelHeight > 0) {
-                view.layoutParams = view.layoutParams.apply { height = panelHeight }
-            }
-            insets
-        }
         root.onQuakeRequested = { showQuake(true) }
         root.onQuakeCloseRequested = { showQuake(false) }
         root.onOmarchyBarModeChanged = ::setOmarchyBarMode
         root.onCompactNavigationRequested = ::performCompactNavigation
-        root.addView(
-            quakePanel,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                (resources.displayMetrics.heightPixels * .68f).toInt(),
-                Gravity.TOP,
-            ),
-        )
         screenCapture = ScreenCaptureController(this) { jpeg, width, height ->
             screenFrames.update(jpeg, width, height)
         }
@@ -626,7 +618,6 @@ class MainActivity : AppCompatActivity() {
             else settings.copy(
                 apiServerEnabled = false,
                 omarchyBarMode = settings.omarchyBarMode && distributionPolicy.allowOmarchyBarMode,
-                gestureNavigationEnabled = false,
             )
         }
         root.submitSettings(currentSettings)
@@ -644,7 +635,7 @@ class MainActivity : AppCompatActivity() {
                 if (!isDestroyed) root.showConfigError(failure.message.orEmpty())
             },
         )
-        quakeTerminal.submitTheme()
+        if (::quakeTerminal.isInitialized) quakeTerminal.submitTheme()
         applyCompactSystemNavigation(currentSettings.omarchyBarMode)
         currentConfig = runCatching { storage.read(configRoot) }.getOrElse { currentConfig }
         root.submitConfig(currentConfig)
@@ -661,7 +652,9 @@ class MainActivity : AppCompatActivity() {
         reloadRuntimeWidgets()
         root.submitNotifications(notificationStore.load())
         updateOmiJobBadge()
-        loadApps()
+        refreshKalmeState()
+        getSystemService(LauncherApps::class.java)?.registerCallback(packageCallback, mainHandler)
+        appsReload.request(delayMs = 0L)
         handleDeepLink(intent)
         consumeQuakeNavigation(intent)
     }
@@ -671,6 +664,7 @@ class MainActivity : AppCompatActivity() {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             fluxHomeOwner = true
             requestFluxResponderOwnership()
+            root.closeLeftPage()
         }
         setIntent(intent)
         handleDeepLink(intent)
@@ -683,7 +677,20 @@ class MainActivity : AppCompatActivity() {
         requestFluxResponderOwnership()
         disableHomeChooserStub()
         applyCompactSystemNavigation(currentSettings.omarchyBarMode)
-        loadApps()
+        refreshSecureLinkPeer()
+        refreshKalmeState()
+        scheduleAppsReload()
+    }
+
+    private fun refreshSecureLinkPeer() {
+        LinkQrConnectActivity.querySavedPeerSummary(this) { result ->
+            if (isDestroyed) return@querySavedPeerSummary
+            val peer = result.getOrNull()
+            if (secureLinkPeer != peer) {
+                secureLinkPeer = peer
+                root.refreshFluxMenu()
+            }
+        }
     }
 
     private fun requestFluxResponderOwnership() {
@@ -787,6 +794,23 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        val severe = level in android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW..
+            android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        if (severe || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            OwlMediaImages.trimMemory(evictAll = severe)
+            OwlStoreClient.trimMemory(evictAll = severe)
+            OwlMediaFeed.clearArtCache()
+        }
+        if (severe) {
+            AppCatalog.clearIconCache()
+            DiscoverFeedView.clearCache()
+        }
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) applyCompactSystemNavigation(currentSettings.omarchyBarMode)
@@ -857,6 +881,9 @@ class MainActivity : AppCompatActivity() {
         fluxDocumentPickers.values.forEach { it.unregister() }
         fluxDocumentPickers.clear()
         runCatching { unregisterReceiver(compactNavigationReceiver) }
+        runCatching { unregisterReceiver(kalmeSummaryReceiver) }
+        getSystemService(LauncherApps::class.java)?.unregisterCallback(packageCallback)
+        appsReload.close()
         contentResolver.unregisterContentObserver(navigationAccessObserver)
         watcher?.stopWatching()
         pluginWatchers.forEach(FileObserver::stopWatching)
@@ -993,7 +1020,8 @@ class MainActivity : AppCompatActivity() {
 
     fun openAccessibilitySettings() {
         if (!distributionPolicy.allowAccessibilityControl && !distributionPolicy.allowCompactRecentsNavigation) return
-        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            .onFailure { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
     }
 
     private fun showRemoteControlPermissionDialog() {
@@ -1075,12 +1103,65 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, LinkQrConnectActivity::class.java))
     }
 
+    fun showOmarchyConnectDialog() {
+        val current = currentSettings.omarchyPeer
+        val density = resources.displayMetrics.density
+        fun px(dp: Int) = (dp * density).toInt()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(20), px(12), px(20), px(4))
+        }
+        val uriInput = EditText(this).apply {
+            hint = "omarchy://192.168.1.x:8753?id=omarchy&token=..."
+            setSingleLine(true)
+            setText(
+                current?.let {
+                    "omarchy://${it.host}:${it.port}?id=${it.id}&token=${it.token}"
+                }.orEmpty(),
+            )
+        }
+        val help = TextView(this).apply {
+            text = "Usa el enlace seguro mTLS (recomendado en Google Play) o pega una URL de omarchy-link (omarchy://IP:8753?id=...&token=... o http://IP:8753/pair?...)."
+            textSize = 12f
+            setPadding(0, 0, 0, px(10))
+        }
+        container.addView(help)
+        container.addView(uriInput)
+        themedDialog()
+            .setTitle("Conectar con Omarchy PC")
+            .setView(container)
+            .setPositiveButton("Conectar") { _, _ ->
+                val raw = uriInput.text?.toString()?.trim().orEmpty()
+                val normalized = OmarchyQrPayload.nativeUri(raw) ?: raw
+                val parsed = OmarchyPeerUri.parse(normalized)
+                if (parsed == null || (distributionPolicy.playStore && parsed.token.isBlank())) {
+                    root.showConfigError("Enlace inválido. Usa omarchy://IP:8753?id=omarchy&token=... o http://IP:8753/pair?...")
+                    return@setPositiveButton
+                }
+                connectPeer(parsed, persist = true)
+            }
+            .setNeutralButton("Escanear QR seguro") { _, _ ->
+                openSecureLink()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    internal fun disconnectOmarchyPeer() {
+        httpLink.clear()
+        connectionState.disconnect()
+        mainHandler.removeCallbacks(peerProbe)
+        persistPeer(null)
+        Toast.makeText(this, "Omarchy PC desconectado", Toast.LENGTH_SHORT).show()
+        root.refreshFluxMenu()
+    }
+
     fun readOmarchyQr() {
         if (!BuildConfig.PLAY_STORE_DISTRIBUTION) {
             omarchyQrScanner.launch(Intent(this, OmarchyQrActivity::class.java))
             return
         }
-        openSecureLink()
+        showOmarchyConnectDialog()
     }
 
     fun scanOmarchyBluetooth() {
@@ -1142,52 +1223,141 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun showOwlWidgetPicker(desktopIndex: Int) {
-        val generation = ++owlPickerGeneration
-        io.execute {
-            val loaded = runCatching { OwlWidgetCatalog.entries(this) }
-            val linux = runCatching { OwlLinuxModule.attach(applicationContext) }.getOrNull()
-            runOnUiThread {
-                if (isDestroyed || generation != owlPickerGeneration) return@runOnUiThread
-                loaded.onSuccess { entries ->
-                    val names = entries.map { when (it.id) {
-                        "clock" -> getString(R.string.owl_clock)
-                        "battery" -> getString(R.string.owl_battery)
-                        else -> it.name
-                    } }
-                    // Only where this APK carries the PRoot runtime on an arm64 phone.
-                    val linuxLabel = when {
-                        LinuxGuestInstall.active -> getString(R.string.owl_linux_installing_entry)
-                        linux == LinuxGuestStatus.RootfsMissing ->
-                            getString(R.string.owl_linux_install_entry, ArchRootfsPin.downloadMegabytes)
-                        else -> null
-                    }
-                    themedDialog()
-                        .setTitle(R.string.menu_owl_widgets)
-                        .setItems((names + listOfNotNull(linuxLabel)).toTypedArray()) { _, position ->
-                            if (position >= entries.size) {
-                                if (LinuxGuestInstall.active) showLinuxInstallProgress() else confirmLinuxInstall()
-                                return@setItems
-                            }
-                            editDesktopConfig {
-                                DesktopConfigEditor.appendOwlWidget(it, desktopIndex, entries[position], getString(R.string.owl_no_space))
-                            }
-                        }
-                        .setNeutralButton(R.string.owl_import_file) { _, _ ->
-                            if (pendingOwlImportDesktop == null) {
-                                pendingOwlImportDesktop = desktopIndex
-                                runCatching { owlWidgetImport.launch(arrayOf("*/*")) }
-                                    .onFailure {
-                                        pendingOwlImportDesktop = null
-                                        root.showConfigError(getString(R.string.owl_import_read_failed))
-                                    }
-                            }
-                        }
-                        .setPositiveButton(R.string.owl_store_gallery) { _, _ -> showOwlStore(desktopIndex) }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
-                }.onFailure { root.showConfigError(getString(R.string.owl_import_read_failed)) }
-            }
+        openPluginExplorer(ExplorerSection.OWL_WIDGETS, desktopIndex)
+    }
+
+    private fun openPluginExplorer(section: ExplorerSection, desktopIndex: Int) {
+        val owlStore = OwlWidgetStore(File(filesDir, "owl/imported"))
+        val linux = runCatching { OwlLinuxModule.attach(applicationContext) }.getOrNull()
+        val linuxLabel = when {
+            LinuxGuestInstall.active -> getString(R.string.owl_linux_installing_entry)
+            linux == LinuxGuestStatus.RootfsMissing ->
+                getString(R.string.owl_linux_install_entry, ArchRootfsPin.downloadMegabytes)
+            else -> null
         }
+        root.showPluginExplorer(
+            section = section,
+            callbacks = object : OwlPluginExplorerOverlay.Callbacks {
+                override fun loadLocalOwlEntries(): List<OwlWidgetStore.Entry> =
+                    OwlWidgetCatalog.entries(this@MainActivity)
+
+                override fun isOwlShaInstalled(sha256: String): Boolean =
+                    owlStore.installedIdForSha(sha256) != null
+
+                override fun linuxInstallLabel(): String? = linuxLabel
+
+                override fun onLinuxInstallTapped() {
+                    if (LinuxGuestInstall.active) showLinuxInstallProgress() else confirmLinuxInstall()
+                }
+
+                override fun onAddLocalOwl(entry: OwlWidgetStore.Entry) {
+                    editDesktopConfig {
+                        DesktopConfigEditor.appendOwlWidget(it, desktopIndex, entry, getString(R.string.owl_no_space))
+                    }
+                }
+
+                override fun onImportOwlFile() {
+                    if (pendingOwlImportDesktop == null) {
+                        pendingOwlImportDesktop = desktopIndex
+                        runCatching { owlWidgetImport.launch(arrayOf("*/*")) }
+                            .onFailure {
+                                pendingOwlImportDesktop = null
+                                root.showConfigError(getString(R.string.owl_import_read_failed))
+                            }
+                    }
+                }
+
+                override fun onInstallStoreOwl(
+                    entry: dev.omalauncher.widgets.market.CatalogEntry,
+                    onDone: (Result<OwlWidgetStore.Entry>) -> Unit,
+                ) {
+                    io.execute {
+                        val installed = runCatching {
+                            val bytes = OwlStoreClient(cacheDir).source(entry)
+                            owlStore.importSource(bytes.inputStream())
+                        }
+                        runOnUiThread {
+                            if (isDestroyed) return@runOnUiThread
+                            installed.onSuccess { stored ->
+                                editDesktopConfig { source ->
+                                    DesktopConfigEditor.appendOwlWidget(
+                                        source,
+                                        desktopIndex,
+                                        stored,
+                                        getString(R.string.owl_no_space),
+                                    )
+                                }
+                            }
+                            onDone(installed)
+                        }
+                    }
+                }
+
+                override fun onRemoveStoreOwl(
+                    entry: dev.omalauncher.widgets.market.CatalogEntry,
+                    onDone: (Boolean) -> Unit,
+                ) {
+                    io.execute {
+                        val removed = owlStore.installedIdForSha(entry.sha256)?.let { owlStore.remove(it) } == true
+                        runOnUiThread { if (!isDestroyed) onDone(removed) }
+                    }
+                }
+
+                override fun loadInstalledPlugins(): Pair<List<Plugin>, List<Plugin>> =
+                    pluginRepository.discover() to pluginRepository.discoverDisabled()
+
+                override fun onAddPluginToDesktop(plugin: Plugin) {
+                    appendPluginWidget(plugin, desktopIndex)
+                }
+
+                override fun onTogglePluginEnabled(plugin: Plugin, currentlyEnabled: Boolean, onDone: () -> Unit) {
+                    io.execute {
+                        if (currentlyEnabled) pluginRepository.disable(plugin.id) else pluginRepository.enable(plugin.id)
+                        reloadPlugins()
+                        runOnUiThread {
+                            if (!isDestroyed) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    if (currentlyEnabled) R.string.plugin_disabled else R.string.plugin_enabled,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                onDone()
+                            }
+                        }
+                    }
+                }
+
+                override fun onDeletePlugin(plugin: Plugin, onDone: () -> Unit) {
+                    io.execute {
+                        pluginRepository.delete(plugin.id)
+                        reloadPlugins()
+                        runOnUiThread { if (!isDestroyed) onDone() }
+                    }
+                }
+
+                override fun onInstallMarketplacePlugin(entry: MarketplaceEntry, onDone: (String) -> Unit) {
+                    io.execute {
+                        val preparation = PluginInstallPreparer(UrlConnectionHttpFetcher()).prepare(entry.repoUrl, entry.id)
+                        val message = when (preparation) {
+                            is InstallPreparation.Success -> runCatching {
+                                pluginRepository.installPrepared(preparation.plugin)
+                                reloadPlugins()
+                                getString(R.string.plugin_installed, entry.name)
+                            }.getOrElse { getString(R.string.plugin_install_failed, it.message.orEmpty()) }
+                            is InstallPreparation.Failure -> preparation.message
+                        }
+                        runOnUiThread {
+                            if (!isDestroyed) {
+                                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                                onDone(message)
+                            }
+                        }
+                    }
+                }
+
+                override fun onDismissed() = Unit
+            },
+        )
     }
 
     /**
@@ -1195,11 +1365,12 @@ class MainActivity : AppCompatActivity() {
      * earlier guest terminal (an SSH or Herdr connection there is never dropped silently).
      */
     private fun openLinuxTerminal(launch: LinuxGuestLaunch, title: String): Boolean {
-        if (isDestroyed || !::quakeHerdrTerminal.isInitialized) return false
+        if (isDestroyed) return false
         if (Looper.myLooper() != Looper.getMainLooper()) {
             runOnUiThread { openLinuxTerminal(launch, title) }
             return true
         }
+        ensureQuakePanel()
         if (quakeHerdrTerminal.hasSession) {
             if (quakeHerdrTerminal.selectedTarget !is QuakeSessionTarget.LinuxGuest) {
                 Toast.makeText(this, R.string.quake_terminal_busy, Toast.LENGTH_LONG).show()
@@ -1384,6 +1555,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    internal fun applyDesktopWidgetLayout(desktopIndex: Int, updates: Map<Int, WidgetGridRect>) {
+        if (updates.isEmpty()) return
+        editDesktopConfig { DesktopConfigEditor.applyWidgetLayout(it, desktopIndex, updates) }
+    }
+
     fun addDesktop(insertIndex: Int, templateIndex: Int) {
         editDesktopConfig { DesktopConfigEditor.insertDesktop(it, insertIndex, templateIndex) }
     }
@@ -1499,6 +1675,22 @@ class MainActivity : AppCompatActivity() {
         updateOmiJobBadge()
     }
 
+    fun setLeftPageMode(mode: LeftPageMode) {
+        val previous = currentSettings.leftPageMode
+        currentSettings = currentSettings.copy(leftPageMode = mode)
+        root.submitSettings(currentSettings)
+        io.execute {
+            runCatching { settingsStore.updateRaw { it.put("leftPageMode", mode.wireValue) } }
+                .onFailure { error ->
+                    runOnUiThread {
+                        currentSettings = currentSettings.copy(leftPageMode = previous)
+                        root.submitSettings(currentSettings)
+                        root.showConfigError(error.message.orEmpty())
+                    }
+                }
+        }
+    }
+
     fun moveLauncherBar(bar: LauncherBarKind, edge: EdgePosition) {
         val launcherEdge = LauncherEdge.fromWireValue(edge.jsonName) ?: return
         val updated = LauncherBarPlacement.move(currentSettings, bar, launcherEdge)
@@ -1574,6 +1766,7 @@ class MainActivity : AppCompatActivity() {
         }
         // Accessibility only controls the right-side shortcut; Omarchy layout
         // stays unchanged whether the service is connected or not.
+        OmarchyNavigationService.syncGestureNavigation(this, currentSettings.gestureNavigationEnabled)
         root.refreshGestureServiceState()
     }
 
@@ -1583,10 +1776,11 @@ class MainActivity : AppCompatActivity() {
             requestAccessibilityForOmarchyBar()
             return
         }
-        val navigation = OmarchyNavigationService.instance.takeIf {
-            NavigationAccessibilityAccess.selected(this, OmarchyNavigationService::class.java) != false
-        }
-        val opened = navigation?.openRecents() ?: if (distributionPolicy.allowAccessibilityControl) {
+        val opened = if (NavigationAccessibilityAccess.selected(this, OmarchyNavigationService::class.java) != false &&
+            OmarchyNavigationService.requestRecents(this)
+        ) {
+            true
+        } else if (distributionPolicy.allowAccessibilityControl) {
             OhmGestureAccessibilityService.instance?.remoteKey(action) ?: false
         } else false
         if (!opened) Toast.makeText(this, R.string.navigation_recents_unavailable, Toast.LENGTH_SHORT).show()
@@ -1716,6 +1910,10 @@ class MainActivity : AppCompatActivity() {
                             currentSettings = latest
                             root.submitSettings(latest)
                             applySystemTheme(latest)
+                            OmarchyNavigationService.syncGestureNavigation(this, latest.gestureNavigationEnabled)
+                            if (latest.gestureNavigationEnabled && !compactNavigationServiceConnected()) {
+                                requestAccessibilityForOmarchyBar()
+                            }
                             if (!latest.quakeTerminal) showQuake(false)
                         }
                     }
@@ -1771,7 +1969,7 @@ class MainActivity : AppCompatActivity() {
         val updated = LauncherSettings.parse(previous.copy(widgetTextColorRole = validated).toJson())
         currentSettings = updated
         root.submitSettings(updated, animateTheme = false)
-        quakeTerminal.submitTheme()
+        if (::quakeTerminal.isInitialized) quakeTerminal.submitTheme()
         io.execute {
             runCatching {
                 settingsStore.updateRaw { document ->
@@ -1793,40 +1991,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun showPluginPicker(desktopIndex: Int) {
-        val plugins = pluginRepository.discover().filter { it.isValid && "bar-widget" in it.kinds }
-        if (plugins.isEmpty()) {
-            root.showConfigError(getString(R.string.no_plugins))
-            return
-        }
-        themedDialog()
-            .setTitle(R.string.add_plugin)
-            .setItems(plugins.map { it.manifest?.name ?: it.id }.toTypedArray()) { _, position ->
-                appendPluginWidget(plugins[position], desktopIndex)
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        openPluginExplorer(ExplorerSection.PLUGINS, desktopIndex)
     }
 
     fun showPluginManager() {
-        val active = pluginRepository.discover()
-        val disabled = pluginRepository.discoverDisabled()
-        val entries = active.map { it to true } + disabled.map { it to false }
-        themedDialog()
-            .setTitle(R.string.plugins)
-            .setItems(entries.map { (plugin, enabled) ->
-                val state = when {
-                    !plugin.isValid -> "⚠"
-                    enabled -> "✓"
-                    else -> "○"
-                }
-                "$state ${plugin.manifest?.name ?: plugin.id}"
-            }.toTypedArray()) { _, position ->
-                val (plugin, enabled) = entries[position]
-                showPluginActions(plugin, enabled)
-            }
-            .setPositiveButton(R.string.marketplace) { _, _ -> showMarketplace() }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        openPluginExplorer(ExplorerSection.PLUGINS, root.activeDesktopIndex())
     }
 
     private fun showPluginActions(plugin: Plugin, enabled: Boolean) {
@@ -1873,6 +2042,42 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    internal fun refreshKalmeState() {
+        io.execute {
+            val installed = KalmeBridgeClient.isInstalled(this)
+            val summary = if (installed) KalmeBridgeClient.fetchSummary(this) else null
+            runOnUiThread {
+                if (!isDestroyed && ::root.isInitialized) {
+                    root.submitKalmeState(installed, summary)
+                }
+            }
+        }
+    }
+
+    internal fun openKalme(action: String = OhmKalmeContract.ACTION_OPEN_HOME) {
+        if (!KalmeBridgeClient.launchAction(this, action)) {
+            Toast.makeText(this, "No se pudo abrir Kalme", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    internal fun addKalmeWidget(desktopIndex: Int) {
+        io.execute {
+            runCatching {
+                val file = configRoot.resolve(ConfigStorage.CONFIG_NAME)
+                storage.write(
+                    configRoot,
+                    DesktopConfigEditor.appendWidgetInFreeSpot(file.readText(), desktopIndex, KalmeWidgetSpec.createNode()),
+                )
+            }.onSuccess {
+                reloadConfig()
+                refreshKalmeState()
+                runOnUiThread {
+                    Toast.makeText(this, "Widget de Kalme agregado al escritorio", Toast.LENGTH_SHORT).show()
+                }
+            }.onFailure { runOnUiThread { root.showConfigError(it.message.orEmpty()) } }
+        }
+    }
+
     private fun appendPluginWidget(plugin: Plugin, desktopIndex: Int) {
         io.execute {
             runCatching {
@@ -1886,7 +2091,7 @@ class MainActivity : AppCompatActivity() {
                     .put("w", 4)
                     .put("h", 1)
                 val file = configRoot.resolve(ConfigStorage.CONFIG_NAME)
-                storage.write(configRoot, DesktopConfigEditor.appendWidget(file.readText(), desktopIndex, node))
+                storage.write(configRoot, DesktopConfigEditor.appendWidgetInFreeSpot(file.readText(), desktopIndex, node))
             }.onSuccess {
                 reloadConfig()
                 runOnUiThread {
@@ -1973,7 +2178,7 @@ class MainActivity : AppCompatActivity() {
                     .put("w", 4)
                     .put("h", 2)
                 val file = configRoot.resolve(ConfigStorage.CONFIG_NAME)
-                storage.write(configRoot, DesktopConfigEditor.appendWidget(file.readText(), desktopIndex, node))
+                storage.write(configRoot, DesktopConfigEditor.appendWidgetInFreeSpot(file.readText(), desktopIndex, node))
             }.onFailure {
                 appWidgetHost.deleteAppWidgetId(appWidgetId)
                 runOnUiThread { root.showConfigError(it.message.orEmpty()) }
@@ -2150,8 +2355,9 @@ class MainActivity : AppCompatActivity() {
     }.getOrDefault(IntArray(0))
 
     private fun applySystemTheme(settings: LauncherSettings) {
-        quakeTerminal.submitTheme()
+        if (::quakeTerminal.isInitialized) quakeTerminal.submitTheme()
         val palette = OmarchyThemePalette.fromSettings(settings.raw)
+        OhmThemeBridgeStore.publish(this, palette)
         val darkIcons = palette?.useDarkSystemIcons == true
         val navigationBackground = systemNavigationBackground(settings)
         enableEdgeToEdge(
@@ -2180,6 +2386,72 @@ class MainActivity : AppCompatActivity() {
         }.getOrDefault(LauncherSystemBarPolicy.navigationBarColor())
     }
 
+    private fun ensureQuakePanel() {
+        if (::quakePanel.isInitialized) return
+        quakeTerminal = TermuxQuakeTerminalView(this).apply {
+            onClose = { showQuake(false) }
+            onLaunchFailure = { error ->
+                android.util.Log.e("OhmQuake", "phone_terminal_launch_failed=${error.javaClass.simpleName}")
+                Toast.makeText(this@MainActivity, R.string.quake_terminal_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+        quakeHerdrTerminal = TermuxQuakeTerminalView(this).apply {
+            onClose = ::confirmQuakeDisconnect
+            onLaunchFailure = {
+                Toast.makeText(this@MainActivity, R.string.quake_terminal_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+        val herdrWorkspace = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        quakeTargetHeader = TextView(this).apply {
+            setTextColor(OmarchyUiTheme.color("foreground", Color.WHITE))
+            textSize = 13f
+            setPadding(12, 6, 12, 6)
+        }
+        quakeRuntimePane = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            addView(quakeTargetHeader, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(quakeHerdrTerminal, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        herdrWorkspace.addView(quakeRuntimePane, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        quakePanel = QuakeCommandCenterView(
+            this,
+            quakeTerminal,
+            herdrWorkspace,
+            getString(R.string.quake_phone_shell),
+            getString(R.string.quake_hosts_title),
+        ).apply {
+            visibility = View.GONE
+            onClose = { showQuake(false) }
+            onWorkspaceSelected = { workspace ->
+                if (workspace == QuakeWorkspace.HERDR) quakeTerminal.hideKeyboard() else quakeHerdrTerminal.hideKeyboard()
+                if (visibility == View.VISIBLE) focusQuakeWorkspace()
+            }
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(quakePanel) { view, insets ->
+            val statusBar = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            val imeHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            view.setPadding(0, statusBar, 0, 0)
+            val panelHeight = QuakePanelGeometry.height(
+                screenHeight = resources.displayMetrics.heightPixels,
+                statusBar = statusBar,
+                imeHeight = imeHeight,
+            )
+            if (view.layoutParams?.height != panelHeight && panelHeight > 0) {
+                view.layoutParams = view.layoutParams.apply { height = panelHeight }
+            }
+            insets
+        }
+        root.addView(
+            quakePanel,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * .68f).toInt(),
+                Gravity.TOP,
+            ),
+        )
+    }
+
     private fun showQuake(open: Boolean, linuxGuest: Boolean = false) {
         if (open && !linuxGuest && !currentSettings.quakeTerminal) return
         if (open && !linuxGuest && OmiQuakeSelection(this).hasRemoteSelection()) {
@@ -2194,6 +2466,7 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread {
             val generation = ++quakeVisibilityGeneration
             if (open) {
+                ensureQuakePanel()
                 quakeTerminal.submitTheme()
                 quakeHerdrTerminal.submitTheme()
                 quakePanel.submitTheme()
@@ -2219,7 +2492,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }, 250)
                 }
-            } else if (quakePanel.visibility == View.VISIBLE) {
+            } else if (::quakePanel.isInitialized && quakePanel.visibility == View.VISIBLE) {
                 quakePanel.animate().cancel()
                 quakeTerminal.hideKeyboard()
                 quakeHerdrTerminal.hideKeyboard()
@@ -2243,6 +2516,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun focusQuakeWorkspace() {
+        if (!::quakePanel.isInitialized) return
         if (quakePanel.currentWorkspace == QuakeWorkspace.SHELL) {
             quakeTerminal.startSession()
             quakeTerminal.focusInputAndShowKeyboard()
@@ -2252,7 +2526,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmQuakeTarget(target: QuakeSessionTarget) {
-        if (isDestroyed || quakePanel.visibility != View.VISIBLE || quakePanel.currentWorkspace != QuakeWorkspace.HERDR) return
+        if (isDestroyed || !::quakePanel.isInitialized || quakePanel.visibility != View.VISIBLE || quakePanel.currentWorkspace != QuakeWorkspace.HERDR) return
         if (quakeHerdrTerminal.hasSession) {
             Toast.makeText(this, R.string.quake_terminal_busy, Toast.LENGTH_LONG).show()
             return
@@ -2298,6 +2572,7 @@ class MainActivity : AppCompatActivity() {
         if (intent?.getBooleanExtra(EXTRA_OPEN_PHONE_QUAKE, false) == true) {
             intent.removeExtra(EXTRA_OPEN_PHONE_QUAKE)
             if (OmiQuakeSelection(this).rememberPhone()) {
+                ensureQuakePanel()
                 quakePanel.selectWorkspace(QuakeWorkspace.SHELL)
                 showQuake(true)
             }
@@ -2305,6 +2580,10 @@ class MainActivity : AppCompatActivity() {
         if (intent?.getBooleanExtra(EXTRA_OPEN_HERDR_MANAGEMENT, false) == true) {
             intent.removeExtra(EXTRA_OPEN_HERDR_MANAGEMENT)
             showHerdrConfiguration()
+        }
+        if (intent?.getBooleanExtra(EXTRA_SYNC_SECURE_LINK_STYLE, false) == true) {
+            intent.removeExtra(EXTRA_SYNC_SECURE_LINK_STYLE)
+            syncStyleFromSecureLink()
         }
     }
 
@@ -2338,12 +2617,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadApps() {
-        io.execute {
-            val apps = runCatching { AppCatalog.query(this) }.getOrDefault(emptyList())
-            runOnUiThread { root.submitApps(apps) }
+    /** Reloads the app list soon; [changedPackage] also drops its cached icons. */
+    private fun scheduleAppsReload(changedPackage: String? = null) {
+        if (changedPackage != null) {
+            AppCatalog.evictPackage(changedPackage)
+            if (changedPackage == OhmKalmeContract.KALME_PACKAGE) refreshKalmeState()
         }
+        appsReload.request(listOfNotNull(changedPackage))
     }
+
+    /** Self-heals a missed package callback whenever an app menu opens. */
+    internal fun refreshAppsNow() = appsReload.request(delayMs = 0L)
 
     private fun ensureAudioPermission(onResult: (Boolean) -> Unit) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -2534,6 +2818,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun performHttpCheck(attempt: OmarchyHttpLink.Attempt, register: Boolean) {
         if (!httpLink.isCurrent(attempt) || isDestroyed) return
+        if (!distributionPolicy.allowLanIntegration) {
+            val result = peerClient.probeHttpResult(attempt.peer)
+            finishHttpLink(attempt, result, endpoint = null)
+            return
+        }
         val server = apiServer
         val endpoint = OmarchyCallbackEndpoint.resolve(attempt.peer, server?.isRunning == true, server?.boundPort ?: 0)
         val result = if (endpoint == null) OmarchyHttpResult.ENDPOINT_UNAVAILABLE
@@ -2547,9 +2836,10 @@ class MainActivity : AppCompatActivity() {
         endpoint: OmarchyCallbackEndpoint? = null) {
         runOnUiThread {
             if (isDestroyed || !httpLink.isCurrent(attempt)) return@runOnUiThread
-            val result = if (response == OmarchyHttpResult.CONNECTED &&
-                (apiServer?.isRunning != true || apiServer?.boundPort != endpoint?.port))
-                OmarchyHttpResult.ENDPOINT_UNAVAILABLE else response
+            val result = if (distributionPolicy.allowLanIntegration &&
+                response == OmarchyHttpResult.CONNECTED &&
+                (apiServer?.isRunning != true || apiServer?.boundPort != endpoint?.port)
+            ) OmarchyHttpResult.ENDPOINT_UNAVAILABLE else response
             val previous = httpLink.result
             if (!httpLink.finish(attempt, result)) return@runOnUiThread
             if (result == OmarchyHttpResult.CONNECTED) connectionState.connect(attempt.peer, replace = true)
@@ -2639,11 +2929,133 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun syncStyleFromOmarchy() {
-        val peer = currentSettings.omarchyPeer ?: run {
-            root.showConfigError(getString(R.string.menu_style_not_connected))
+        val securePeer = secureLinkPeer
+        if (securePeer != null && "themes.read" in securePeer.grants) {
+            syncStyleFromSecureLink()
             return
         }
-        io.execute { syncThemeFromPeer(peer) }
+        val peer = currentSettings.omarchyPeer ?: run {
+            LinkQrConnectActivity.querySavedPeerSummary(this) { result ->
+                if (isDestroyed) return@querySavedPeerSummary
+                val saved = result.getOrNull()
+                secureLinkPeer = saved
+                if (saved != null && "themes.read" in saved.grants) {
+                    syncStyleFromSecureLink()
+                } else {
+                    root.showConfigError(getString(R.string.menu_style_not_connected))
+                }
+            }
+            return
+        }
+        Toast.makeText(this, "Sincronizando estilo desde Omarchy…", Toast.LENGTH_SHORT).show()
+        io.execute {
+            if (httpLink.result != OmarchyHttpResult.CONNECTED) {
+                val probe = peerClient.probeHttpResult(peer)
+                if (probe != OmarchyHttpResult.CONNECTED) {
+                    runOnUiThread { if (!isDestroyed) showHttpLinkStatus(probe) }
+                    return@execute
+                }
+                val attempt = httpLink.begin(peer)
+                httpLink.finish(attempt, OmarchyHttpResult.CONNECTED)
+            }
+            val palette = peerClient.fetchTheme(peer)
+            if (palette == null) {
+                runOnUiThread { if (!isDestroyed) root.showConfigError("No se pudo leer el tema de Omarchy") }
+                return@execute
+            }
+            applyOmarchyTheme(palette.toJson()) { !isDestroyed }
+            palette.background?.let { syncBackgroundFromPeer(peer, it, palette.desktopBackground) }
+            runOnUiThread {
+                if (!isDestroyed) Toast.makeText(this, "Estilo sincronizado: ${palette.name}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    internal fun syncStyleFromSecureLink() {
+        Toast.makeText(this, "Sincronizando estilo desde Omarchy PC…", Toast.LENGTH_SHORT).show()
+        LinkQrConnectActivity.fetchThemesCatalog(this) { result ->
+            if (isDestroyed) return@fetchThemesCatalog
+            result.onFailure { err ->
+                android.util.Log.w("OhmLinkQr", "secure_theme_sync_failed=${err.message}")
+                root.showConfigError("No se pudo conectar con Omarchy PC (${err.message ?: "error"})")
+            }.onSuccess { (peer, catalog) ->
+                secureLinkPeer = peer
+                root.refreshFluxMenu()
+                val active = catalog.themes.firstOrNull { it.id == catalog.current }
+                    ?: catalog.themes.firstOrNull()
+                if (active == null) {
+                    root.showConfigError("No se encontraron temas en Omarchy PC")
+                    return@onSuccess
+                }
+                applySecureThemeEntry(peer, active)
+            }
+        }
+    }
+
+    internal fun showSecureOmarchyThemes() {
+        Toast.makeText(this, "Cargando temas de Omarchy PC…", Toast.LENGTH_SHORT).show()
+        LinkQrConnectActivity.fetchThemesCatalog(this) { result ->
+            if (isDestroyed) return@fetchThemesCatalog
+            result.onFailure { err ->
+                android.util.Log.w("OhmLinkQr", "secure_theme_catalog_failed=${err.message}")
+                root.showConfigError("No se pudieron cargar los temas de Omarchy PC")
+            }.onSuccess { (peer, catalog) ->
+                secureLinkPeer = peer
+                root.refreshFluxMenu()
+                if (catalog.themes.isEmpty()) {
+                    root.showConfigError("Omarchy PC no reportó temas instalados")
+                    return@onSuccess
+                }
+                val entries = catalog.themes.map { entry ->
+                    OmarchyMenuEntry(NerdGlyph.THEME, entry.name,
+                        detail = if (entry.id == catalog.current) getString(R.string.menu_theme_current_on_pc) else null,
+                        action = { applySecureThemeEntry(peer, entry) })
+                }
+                root.showFluxActionMenu(peer.desktopName, entries) {}
+            }
+        }
+    }
+
+    private fun applySecureThemeEntry(peer: LinkQrPeerRecord, entry: LinkQrThemeEntry) {
+        applyOmarchyTheme(entry.palette.toJson()) { !isDestroyed }
+        val bg = entry.background
+        if (bg == null) {
+            Toast.makeText(this, "Tema aplicado desde ${peer.desktopName}: ${entry.name}", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, "Aplicando ${entry.name} y descargando fondo…", Toast.LENGTH_SHORT).show()
+        LinkQrConnectActivity.fetchThemeAsset(this, peer, bg) { assetResult ->
+            if (isDestroyed) return@fetchThemeAsset
+            assetResult.onFailure { err ->
+                android.util.Log.w("OhmLinkQr", "secure_theme_asset_failed=${err.message}")
+                Toast.makeText(this, "Tema aplicado: ${entry.name} (fondo no disponible)", Toast.LENGTH_LONG).show()
+            }.onSuccess { bytes ->
+                io.execute {
+                    val saved = runCatching {
+                        val dir = filesDir.resolve("omarchy-style").apply { mkdirs() }
+                        val ext = LinkQrThemesCodec.extensionForMime(bg.mime)
+                        val target = dir.resolve("secure-${entry.id}-${bg.sha256.take(12)}.$ext")
+                        val tmp = dir.resolve("${target.name}.tmp")
+                        tmp.writeBytes(bytes)
+                        if (!tmp.renameTo(target)) {
+                            target.writeBytes(bytes)
+                            tmp.delete()
+                        }
+                        target
+                    }.getOrNull()
+                    if (saved != null) {
+                        applySyncedBackground(saved, null)
+                        runOnUiThread {
+                            if (!isDestroyed) Toast.makeText(this, "Tema y fondo sincronizados: ${entry.name}", Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        runOnUiThread {
+                            if (!isDestroyed) root.showConfigError("No se pudo guardar el fondo sincronizado")
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /** The Omarchy Link row sends through Link only; Flux has its own direct rows. */
@@ -3249,6 +3661,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateOmiJobBadge() {
+        if (!OmiFeaturePolicy.ENABLED) {
+            root.submitHerdrAttention(false, 0)
+            return
+        }
         // The avatar is a local o3 notification entry, independent of Link/Flux sessions.
         root.submitHerdrAttention(true, O3JobNotifications.snapshot().size)
     }
@@ -3419,7 +3835,8 @@ class MainActivity : AppCompatActivity() {
         themedDialog().setTitle(R.string.omi_jobs_title).setMessage(R.string.omi_jobs_disclosure)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.action_continue) { _, _ ->
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                    .onFailure { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
             }.show()
     }
 
@@ -3658,11 +4075,14 @@ class MainActivity : AppCompatActivity() {
         currentSettings.omarchyPeer?.token?.isNotBlank() == true
 
     internal fun fluxMenuEntries(): List<OmarchyMenuEntry> {
-        if (distributionPolicy.playStore) return listOf(
-            OmarchyMenuEntry(NerdGlyph.LINK,"Enlace seguro Omi / Themes",action=::showSecureLinkConsent),
-            OmarchyMenuEntry(NerdGlyph.BELL,getString(R.string.omi_jobs_title),action=::showOmiNotifications)
-        ) + fluxLivePeers.values.filter { it.paired && it.isOpen() }.map { session ->
-            OmarchyMenuEntry(NerdGlyph.DESKTOP,session.name,action={ showSecurePeerActions(session) })
+        if (distributionPolicy.playStore) {
+            val omiItems = if (OmiFeaturePolicy.ENABLED) listOf(
+                OmarchyMenuEntry(NerdGlyph.LINK, "Enlace seguro Omi / Themes", action = ::showSecureLinkConsent),
+                OmarchyMenuEntry(NerdGlyph.BELL, getString(R.string.omi_jobs_title), action = ::showOmiNotifications),
+            ) else emptyList()
+            return omiItems + fluxLivePeers.values.filter { it.paired && it.isOpen() }.map { session ->
+                OmarchyMenuEntry(NerdGlyph.DESKTOP, session.name, action = { showSecurePeerActions(session) })
+            }
         }
         val captureStop = if (fluxScreenMirror == null) FluxScreenStops.currentId()?.let { id ->
             listOf(OmarchyMenuEntry(NerdGlyph.LINK, getString(R.string.flux_screen_stop),
@@ -4960,6 +5380,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_OPEN_HERDR_MANAGEMENT = "ohm.open_herdr_management"
         const val EXTRA_OPEN_PHONE_QUAKE = "ohm.open_phone_quake"
+        const val EXTRA_SYNC_SECURE_LINK_STYLE = "ohm.sync_secure_link_style"
         private val omiPositionCoordinator = OmiPositionCoordinator()
         private val wallpaperIo = Executors.newSingleThreadExecutor { task -> Thread(task,"ohm-wallpaper-io").apply {isDaemon=true} }
         private const val FLUX_PICKER_KEYS = "flux_picker_keys"
@@ -4967,6 +5388,10 @@ class MainActivity : AppCompatActivity() {
         /** Executor de proceso: la activity puede destruirse y recrearse mientras
          *  el proceso sigue vivo (servicios); nunca se apaga en onDestroy. */
         private val io = Executors.newSingleThreadExecutor()
+        /** App queries must not wait behind the wallpaper, network and plugin work queued on [io]. */
+        private val appCatalogIo = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "ohm-app-catalog").apply { isDaemon = true }
+        }
         private const val REQUEST_STORAGE = 4001
         private const val API_PORT = 8753
         private const val PEER_PROBE_INTERVAL_MS = 15_000L

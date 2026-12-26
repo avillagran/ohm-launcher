@@ -192,6 +192,11 @@ internal class OwlMediaFeed(context: Context) : OwlAndroidFeed(context) {
 
         fun art(src: String): Bitmap? = art?.takeIf { it.first == src }?.second
 
+        fun clearArtCache() {
+            art = null
+            artTrack = null
+        }
+
         private fun playing(c: MediaController?) = c?.playbackState?.state == PlaybackState.STATE_PLAYING
 
         /** [prefer] while it's active, else the one playing, else the most recent; null without access. */

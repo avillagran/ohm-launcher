@@ -9,8 +9,11 @@ internal class LinkQrPairBeginResult internal constructor(
 ) {
     val requestedGrants: Set<String> = LinkQrGrantScope.immutable(requestedGrants)
 }
+/** The only list of Link grants; pairing, transport and storage must agree on it. */
 internal object LinkQrGrantScope {
-    val supported = setOf("themes.read", "themes.write", "herdr.read")
+    val supported: Set<String> = immutable(listOf("themes.read", "themes.write", "herdr.read", LinkQrT3EnvOps.GRANT))
+    /** Distinct and known. The bound follows from both, so there is no separate limit to update. */
+    fun accepts(values: Collection<*>): Boolean = values.size == values.toSet().size && values.all { it in supported }
     fun immutable(values: Collection<String>): Set<String> =
         java.util.Collections.unmodifiableSet(LinkedHashSet(values))
 }
@@ -32,7 +35,7 @@ internal data class LinkQrAuthenticatedStatus(
             require(r.keys == setOf("desktop_id", "desktop_name", "grants", "client_pin") &&
                 id?.matches(Regex("[0-9a-f]{32}")) == true && name != null && LinkQrUnicode.isWellFormed(name) &&
                 LinkQrUnicode.codePointCount(name) in 1..80 && name.none { it.isISOControl() } &&
-                values != null && values.size <= 3 && values.size == values.toSet().size && values.all { it is String && it in LinkQrGrantScope.supported } &&
+                values != null && LinkQrGrantScope.accepts(values) &&
                 pin?.matches(Regex("[0-9a-f]{64}")) == true) { "Invalid authenticated Link status" }
             return LinkQrAuthenticatedStatus(id!!, name!!, LinkQrGrantScope.immutable(values.filterIsInstance<String>()), pin!!)
         }
@@ -185,7 +188,7 @@ internal class LinkQrForegroundAuthority(private val store: LinkQrPeerStore, pri
         val attempt = r["attempt"] as? String ?: return false
         val code = r["code"] as? String ?: return false
         val seconds = (r["expires_in"] as? LinkQrStrictJson.NumberToken)?.raw?.toIntOrNull() ?: return false
-        if (requestedGrants.size > 3 || requestedGrants.any { it !in LinkQrGrantScope.supported } ||
+        if (!LinkQrGrantScope.accepts(requestedGrants) ||
             r.keys != setOf("attempt", "code", "state", "expires_in") || r["state"] != "pending" ||
             !attempt.matches(HEX32) || !code.matches(HEX8) || seconds !in 1..120) return false
         synchronized(guard) {
@@ -214,8 +217,7 @@ internal class LinkQrForegroundAuthority(private val store: LinkQrPeerStore, pri
                 else -> return null
             }
             val grantValues = r["grants"] as? List<*> ?: return null
-            if (grantValues.size > 3 || grantValues.size != grantValues.toSet().size ||
-                grantValues.any { it !is String || it !in LinkQrGrantScope.supported || it !in pending.requestedGrants }) return null
+            if (!LinkQrGrantScope.accepts(grantValues) || grantValues.any { it !in pending.requestedGrants }) return null
             val desktopId = r["desktop_id"] as? String ?: return null
             val desktopName = r["desktop_name"] as? String ?: return null
             if (!desktopId.matches(HEX32) || !LinkQrUnicode.isWellFormed(desktopName) ||

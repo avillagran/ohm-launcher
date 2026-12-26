@@ -249,4 +249,25 @@
     <string name="world_clock_saved_locations">المواقع المحفوظة</string>
     <string name="world_clock_remove_location">إزالة الموقع</string>
     <string name="flux_wallpaper_choose">اختيار خلفية للهاتف وOmarchy</string>
+    <string name="left_page_title">الصفحة اليسرى (-1)</string>
+    <string name="left_page_feed">الأخبار والبحث (Ohm)</string>
+    <string name="left_page_google_app">فتح تطبيق Google</string>
+    <string name="left_page_disabled">معطّلة</string>
+    <string name="discover_search_hint">البحث في Google…</string>
+    <string name="discover_voice">البحث الصوتي</string>
+    <string name="discover_refresh">تحديث</string>
+    <string name="discover_top">العناوين</string>
+    <string name="discover_local">محلي</string>
+    <string name="discover_tech">تكنولوجيا</string>
+    <string name="discover_business">أعمال</string>
+    <string name="discover_world">العالم</string>
+    <string name="discover_error">تعذّر تحميل الأخبار. تحقّق من اتصالك.</string>
+    <string name="discover_retry">إعادة المحاولة</string>
+    <string name="discover_empty">لا توجد أخبار حاليًا</string>
+    <string name="discover_no_app">لا يوجد تطبيق يمكنه فتح هذا</string>
+    <string name="discover_just_now">الآن</string>
+    <string name="discover_minutes_ago">قبل %1$d د</string>
+    <string name="discover_hours_ago">قبل %1$d س</string>
+    <string name="discover_yesterday">أمس</string>
+    <string name="discover_days_ago">قبل %1$d ي</string>
 </resources>

@@ -248,4 +248,25 @@
     <string name="world_clock_saved_locations">Opgeslagen locaties</string>
     <string name="world_clock_remove_location">Locatie verwijderen</string>
     <string name="flux_wallpaper_choose">Achtergrond voor telefoon en Omarchy kiezen</string>
+    <string name="left_page_title">Linkerpagina (-1)</string>
+    <string name="left_page_feed">Nieuws en zoeken (Ohm)</string>
+    <string name="left_page_google_app">Google-app openen</string>
+    <string name="left_page_disabled">Uitgeschakeld</string>
+    <string name="discover_search_hint">Zoeken op Google…</string>
+    <string name="discover_voice">Spraakgestuurd zoeken</string>
+    <string name="discover_refresh">Vernieuwen</string>
+    <string name="discover_top">Voorpagina</string>
+    <string name="discover_local">Lokaal</string>
+    <string name="discover_tech">Technologie</string>
+    <string name="discover_business">Zakelijk</string>
+    <string name="discover_world">Wereld</string>
+    <string name="discover_error">Het nieuws kan niet worden geladen. Controleer je verbinding.</string>
+    <string name="discover_retry">Opnieuw proberen</string>
+    <string name="discover_empty">Momenteel geen nieuws</string>
+    <string name="discover_no_app">Geen app kan dit openen</string>
+    <string name="discover_just_now">Zojuist</string>
+    <string name="discover_minutes_ago">%1$d min geleden</string>
+    <string name="discover_hours_ago">%1$d u geleden</string>
+    <string name="discover_yesterday">Gisteren</string>
+    <string name="discover_days_ago">%1$d d geleden</string>
 </resources>

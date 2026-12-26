@@ -248,4 +248,25 @@
     <string name="world_clock_saved_locations">Сохранённые места</string>
     <string name="world_clock_remove_location">Удалить место</string>
     <string name="flux_wallpaper_choose">Выбрать фон для телефона и Omarchy</string>
+    <string name="left_page_title">Левая страница (-1)</string>
+    <string name="left_page_feed">Новости и поиск (Ohm)</string>
+    <string name="left_page_google_app">Открыть приложение Google</string>
+    <string name="left_page_disabled">Отключена</string>
+    <string name="discover_search_hint">Поиск в Google…</string>
+    <string name="discover_voice">Голосовой поиск</string>
+    <string name="discover_refresh">Обновить</string>
+    <string name="discover_top">Главное</string>
+    <string name="discover_local">Местные</string>
+    <string name="discover_tech">Технологии</string>
+    <string name="discover_business">Бизнес</string>
+    <string name="discover_world">Мир</string>
+    <string name="discover_error">Не удалось загрузить новости. Проверьте подключение.</string>
+    <string name="discover_retry">Повторить</string>
+    <string name="discover_empty">Сейчас новостей нет</string>
+    <string name="discover_no_app">Нет приложения, которое может это открыть</string>
+    <string name="discover_just_now">Только что</string>
+    <string name="discover_minutes_ago">%1$d мин назад</string>
+    <string name="discover_hours_ago">%1$d ч назад</string>
+    <string name="discover_yesterday">Вчера</string>
+    <string name="discover_days_ago">%1$d дн. назад</string>
 </resources>

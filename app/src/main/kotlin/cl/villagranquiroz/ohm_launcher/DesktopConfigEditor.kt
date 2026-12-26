@@ -208,6 +208,22 @@ object DesktopConfigEditor {
         return root.toString(2)
     }
 
+    /** Appends [widget] in the first non-overlapping spot on [desktopIndex], falling back to its coords if full. */
+    fun appendWidgetInFreeSpot(source: String, desktopIndex: Int, widget: JSONObject): String {
+        val root = JSONObject(source)
+        val widgets = widgetsAt(root, desktopIndex)
+        val desktop = DesktopConfig.parse(root.getJSONArray("desktops").getJSONObject(desktopIndex), desktopIndex)
+        val copy = JSONObject(widget.toString())
+        val desiredW = (if (copy.has("w")) copy.optInt("w", 4) else copy.optInt("span", 4)).coerceIn(1, desktop.gridColumns)
+        val desiredH = copy.optInt("h", 1).coerceIn(1, desktop.gridRows)
+        val occupied = desktop.widgets.map { WidgetGridRect(it.x, it.y, it.width, it.height) }
+        WidgetGridCollision.firstFreeRect(desiredW, desiredH, occupied, desktop.gridColumns, desktop.gridRows)?.let { free ->
+            copy.put("x", free.x).put("y", free.y).put("w", free.width).put("h", free.height)
+        }
+        widgets.put(copy)
+        return root.toString(2)
+    }
+
     /** Add a packaged OWL tile without replacing or overlapping existing desktop widgets. */
     fun appendOwlWidget(source: String, desktopIndex: Int, id: String, noSpaceMessage: String): String {
         OwlWidgetCatalog.assetPath(id)
@@ -307,6 +323,28 @@ object DesktopConfigEditor {
             put("y", y)
             put("w", width)
             put("h", height)
+        }
+        return root.toString(2)
+    }
+
+    internal fun applyWidgetLayout(
+        source: String,
+        desktopIndex: Int,
+        updates: Map<Int, WidgetGridRect>,
+    ): String {
+        if (updates.isEmpty()) return source
+        val root = JSONObject(source)
+        val widgets = widgetsAt(root, desktopIndex)
+        for ((index, rect) in updates) {
+            require(index in 0 until widgets.length()) { "widget index out of range" }
+            require(rect.x >= 0 && rect.y >= 0) { "widget coordinates must not be negative" }
+            require(rect.width >= 1 && rect.height >= 1) { "widget dimensions must be positive" }
+            widgets.getJSONObject(index).apply {
+                put("x", rect.x)
+                put("y", rect.y)
+                put("w", rect.width)
+                put("h", rect.height)
+            }
         }
         return root.toString(2)
     }

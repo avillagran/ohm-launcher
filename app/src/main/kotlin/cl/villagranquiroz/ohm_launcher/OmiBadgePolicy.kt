@@ -1,5 +1,10 @@
 package cl.villagranquiroz.ohm_launcher
 
+/** Feature switch to hide Omi UI without removing its underlying code. */
+internal object OmiFeaturePolicy {
+    const val ENABLED = false
+}
+
 /** Omi badge style resolution and count text. */
 internal object OmiBadgePolicy {
     const val STYLE_BALLOON = "balloon"

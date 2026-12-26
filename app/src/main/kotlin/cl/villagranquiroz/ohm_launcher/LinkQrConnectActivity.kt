@@ -6,22 +6,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.TypedValue
 import android.view.Gravity
-import android.widget.Button
-import android.widget.CheckBox
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -32,7 +23,7 @@ open class LinkQrConnectActivity : AppCompatActivity() {
         val client: LinkQrTlsClient, val pin: String, val routes: LinkQrEndpointStore,
         val identity: LinkQrClientIdentity)
     private val handler = Handler(Looper.getMainLooper())
-    private lateinit var content: LinearLayout
+    private lateinit var panel: LinkQrMenuPanel
     private lateinit var frameRoot: FrameLayout
     @Volatile private var generation = 0L
     @Volatile private var foreground = false
@@ -40,10 +31,7 @@ open class LinkQrConnectActivity : AppCompatActivity() {
     private var lease: LinkQrForegroundLease? = null
     private var savedPeer: LinkQrPeerRecord? = null
     private var qr: LinkPairQr? = null
-    private var pendingCapture: String? = null
-    private var captureOwner: String? = null
-    private var captureLauncher: ActivityResultLauncher<Intent>? = null
-    private var foregroundColor = 0
+    private var scanAfterPermission = false
     private var busy = false
     private var hideOmiBackdrop = false
     private var nativeStatusDialog: androidx.appcompat.app.AlertDialog? = null
@@ -76,23 +64,16 @@ open class LinkQrConnectActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = getString(R.string.link_qr_title)
-        val value = TypedValue()
-        theme.resolveAttribute(android.R.attr.textColorPrimary, value, true)
-        foregroundColor = if (value.resourceId != 0) getColor(value.resourceId) else value.data
-        content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = (20 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad, pad, pad)
-        }
+        panel = LinkQrMenuPanel(this)
         frameRoot = FrameLayout(this).apply {
-            addView(ScrollView(this@LinkQrConnectActivity).apply { addView(content) },
-                FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
         setContentView(frameRoot)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (nativeQuakeView != null || nativeControlView != null) backToNativeProjects()
-                else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
+                else if (panel.visibility == android.view.View.VISIBLE) panel.onBack()
+                else finish()
             }
         })
         message(R.string.link_qr_preparing)
@@ -115,9 +96,6 @@ open class LinkQrConnectActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        captureOwner = null
-        captureLauncher?.unregister()
-        pendingCapture = null
         super.onDestroy()
     }
 
@@ -150,7 +128,7 @@ open class LinkQrConnectActivity : AppCompatActivity() {
 
     private fun initialize() {
         invalidate()
-        message(R.string.link_qr_preparing)
+        message(R.string.link_qr_preparing, back = ::finish)
         val appFiles = filesDir
         work("initialize", {
             val blob = AndroidPrivateLinkQrBlobStorage(appFiles)
@@ -169,10 +147,10 @@ open class LinkQrConnectActivity : AppCompatActivity() {
             session = created
             lease = created.authority.enterForeground()
             savedPeer = existing
-            val captured = pendingCapture
-            pendingCapture = null
-            if (captured != null) reviewQr(captured)
-            else if (existing != null) restore(existing, reconcile = false)
+            val scan = scanAfterPermission
+            scanAfterPermission = false
+            if (existing != null) restore(existing, reconcile = false)
+            else if (scan) capture()
             else home()
         }
     }
@@ -183,37 +161,33 @@ open class LinkQrConnectActivity : AppCompatActivity() {
             finish()
             return
         }
-        message(R.string.link_qr_disclosure)
+        message(R.string.link_qr_disclosure, back = ::finish, dismissable = true)
         val record = savedPeer
         if (record != null) {
             peerDetails(record)
-            button(R.string.link_qr_restore) { restore(record) }
-        } else button(R.string.link_qr_scan) { capture() }
-        button(R.string.link_qr_close) { finish() }
+            button(NerdGlyph.SYNC, R.string.link_qr_restore) { restore(record) }
+            button(NerdGlyph.TRASH, R.string.link_qr_forget) { confirmForget(record) }
+        } else button(NerdGlyph.QR, R.string.link_qr_scan) { capture() }
     }
 
+    /** Frames stay in memory; only a strict Link payload leaves the scanner. */
     private fun capture() {
-        if (captureOwner != null || busy || !foreground) return
-        val owner = UUID.randomUUID().toString()
-        captureOwner = owner
-        val launcher = activityResultRegistry.register("secure-link-capture-$owner",
-            ActivityResultContracts.StartActivityForResult()) { result ->
-            if (captureOwner != owner || isDestroyed) return@register
-            captureOwner = null
-            captureLauncher?.unregister()
-            captureLauncher = null
-            val payload = if (result.resultCode == RESULT_OK)
-                result.data?.getStringExtra(LinkQrScannerActivity.EXTRA_LINK_PAIR_QR) else null
-            result.data?.removeExtra(LinkQrScannerActivity.EXTRA_LINK_PAIR_QR)
-            if (payload != null && payload.length <= 2048) {
-                if (foreground && !busy && lease != null) reviewQr(payload) else pendingCapture = payload
-            } else if (foreground && !busy) home()
+        if (busy || !foreground) return
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.CAMERA), CAMERA_PERMISSION)
+            return
         }
-        captureLauncher = launcher
-        try { launcher.launch(Intent(this, LinkQrScannerActivity::class.java)) }
-        catch (_: Exception) {
-            captureOwner = null; launcher.unregister(); captureLauncher = null; failed()
+        message(R.string.link_qr_live_hint, back = ::home)
+        val scanner = LinkQrLiveScannerView(this, onResult = ::reviewQr).apply {
+            onInvalid = {
+                android.widget.Toast.makeText(this@LinkQrConnectActivity, R.string.invalid_omarchy_link,
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+            onCameraFailed = { failed("camera") }
         }
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        panel.embed(scanner, 340)
+        scanner.start()
     }
 
     private fun reviewQr(text: String) {
@@ -225,16 +199,15 @@ open class LinkQrConnectActivity : AppCompatActivity() {
         val themes = grantCheck(R.string.link_qr_themes)
         val herdr = grantCheck(R.string.link_qr_herdr)
         val t3envs = grantCheck(R.string.link_qr_t3_envs_grant)
-        button(R.string.link_qr_begin) {
+        button(NerdGlyph.LINK, R.string.link_qr_begin) {
             if (qr !== parsed || busy) return@button
             val grants = buildList {
-                if (themes.isChecked) add("themes.read")
-                if (herdr.isChecked) add("herdr.read")
-                if (t3envs.isChecked) add(LinkQrT3EnvOps.GRANT)
+                if (themes()) add("themes.read")
+                if (herdr()) add("herdr.read")
+                if (t3envs()) add(LinkQrT3EnvOps.GRANT)
             }
             begin(parsed, grants)
         }
-        button(R.string.link_qr_cancel) { initialize() }
     }
 
     private fun begin(parsed: LinkPairQr, grants: List<String>) {
@@ -242,7 +215,6 @@ open class LinkQrConnectActivity : AppCompatActivity() {
         val currentLease = lease ?: return
         val phoneName = Build.MODEL.take(64)
         message(R.string.link_qr_connecting)
-        button(R.string.link_qr_cancel) { initialize() }
         work("pair_begin", {
             val call = owner.authority.foregroundCall(currentLease) ?: error("stale")
             val begun = owner.client.beginPairing(call, parsed, phoneName, grants)
@@ -254,8 +226,7 @@ open class LinkQrConnectActivity : AppCompatActivity() {
             val code = response.result["code"] as String
             val seconds = (response.result["expires_in"] as LinkQrStrictJson.NumberToken).raw.toLong()
             message(R.string.link_qr_compare)
-            label(code, 28f)
-            button(R.string.link_qr_cancel) { initialize() }
+            panel.code(code)
             val epoch = generation
             deadline = Runnable { if (foreground && generation == epoch) failed("pairing_expired") }.also {
                 handler.postDelayed(it, seconds * 1000)
@@ -293,8 +264,7 @@ open class LinkQrConnectActivity : AppCompatActivity() {
     private fun restore(record: LinkQrPeerRecord, reconcile: Boolean = true) {
         val owner = session ?: return
         val currentLease = lease ?: return
-        message(R.string.link_qr_connecting)
-        button(R.string.link_qr_cancel) { initialize() }
+        message(R.string.link_qr_connecting, back = ::finish, dismissable = true)
         work("restore", {
             if (reconcile) check(owner.authority.reconcileStoredPeer(currentLease, record))
             else if (!owner.authority.resumeStoredPeer(currentLease, record)) return@work null
@@ -312,11 +282,18 @@ open class LinkQrConnectActivity : AppCompatActivity() {
     }
 
     private fun connected(record: LinkQrPeerRecord) {
-        message(R.string.link_qr_connected)
+        message(R.string.link_qr_connected, back = ::finish, dismissable = true)
         peerDetails(record)
-        button(R.string.link_qr_refresh) { restore(record) }
-        button(R.string.link_qr_disconnect) { initialize() }
-        button(R.string.link_qr_close) { finish() }
+        if ("themes.read" in record.grants) {
+            button(NerdGlyph.THEME, R.string.menu_sync_style) {
+                startActivity(Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(MainActivity.EXTRA_SYNC_SECURE_LINK_STYLE, true))
+                finish()
+            }
+        }
+        button(NerdGlyph.SYNC, R.string.link_qr_refresh) { restore(record) }
+        button(NerdGlyph.TRASH, R.string.link_qr_forget) { confirmForget(record) }
         if (intent.getBooleanExtra(EXTRA_OPEN_HERDR, false)) {
             if ("herdr.read" in record.grants) openNativeHerdr(record)
             else label(getString(R.string.link_qr_herdr_not_allowed))
@@ -398,7 +375,7 @@ open class LinkQrConnectActivity : AppCompatActivity() {
                     }
                 nativeOmiDialog = dialog
                 dialog.show()
-                if (intent.getBooleanExtra(EXTRA_OPEN_HERDR, false)) content.removeAllViews()
+                if (intent.getBooleanExtra(EXTRA_OPEN_HERDR, false)) panel.clear()
             } else nativeOmiDialog?.refresh()
             nativeDetailAgent?.let { selected ->
                 scheduleNativeSession(owner, currentLease, record, selected, nativePreviewGeneration, 0)
@@ -1162,7 +1139,7 @@ open class LinkQrConnectActivity : AppCompatActivity() {
     }
 
     private fun peerDetails(record: LinkQrPeerRecord) {
-        label(record.desktopName, 20f)
+        label(record.desktopName, prominent = true)
         label(getString(R.string.link_qr_endpoint, record.host, record.serverPin))
         label(getString(R.string.link_qr_grants, record.grants.joinToString(", ").ifEmpty { getString(R.string.link_qr_none) }))
     }
@@ -1172,7 +1149,7 @@ open class LinkQrConnectActivity : AppCompatActivity() {
         invalidate()
         if (!foreground || isDestroyed) return
         if (intent.getBooleanExtra(EXTRA_OPEN_HERDR, false)) {
-            content.removeAllViews()
+            panel.clear()
             nativeStatusDialog = OmarchyDialogBuilder(this) { intent.getDoubleExtra("panel_opacity", 0.96) }
                 .setTitle(R.string.omi_projects_title)
                 .setMessage(getString(R.string.link_qr_failure) + "\n" + getString(R.string.link_qr_diagnostic, diagnostic))
@@ -1184,10 +1161,35 @@ open class LinkQrConnectActivity : AppCompatActivity() {
                 }
             return
         }
-        message(R.string.link_qr_failure)
+        message(R.string.link_qr_failure, back = ::finish, dismissable = true)
         label(getString(R.string.link_qr_diagnostic, diagnostic))
-        button(R.string.link_qr_retry) { initialize() }
-        button(R.string.link_qr_close) { finish() }
+        button(NerdGlyph.SYNC, R.string.link_qr_retry) { initialize() }
+        savedPeer?.let { record -> button(NerdGlyph.TRASH, R.string.link_qr_forget) { confirmForget(record) } }
+    }
+
+    private fun confirmForget(record: LinkQrPeerRecord) {
+        message(R.string.link_qr_forget_message)
+        label(record.desktopName, prominent = true)
+        button(NerdGlyph.TRASH, R.string.link_qr_forget) { forget(record) }
+        button(NerdGlyph.LEFT, R.string.link_qr_t3_env_cancel) { initialize() }
+    }
+
+    /** Without this, a phone the PC has already forgotten could never scan another QR. */
+    private fun forget(record: LinkQrPeerRecord) {
+        val owner = session ?: return
+        if (!foreground || busy) return
+        message(R.string.link_qr_preparing)
+        val current = owner.authority.enterForeground()
+        lease = current
+        work("forget", {
+            // The PC may be off, or may have forgotten this phone first; the local record goes either way.
+            runCatching { owner.client.forget(owner.authority.foregroundCall(current) ?: error("stale"), record) }
+            val handle = owner.authority.forgetLocal(current) ?: error("stale")
+            check(handle.deletion.get(5, TimeUnit.SECONDS)) { "not deleted" }
+        }) {
+            savedPeer = null
+            initialize()
+        }
     }
 
     private fun <T> work(stage: String, block: () -> T, onError: ((Throwable) -> Unit)? = null, done: (T) -> Unit) {
@@ -1240,7 +1242,6 @@ open class LinkQrConnectActivity : AppCompatActivity() {
 
     @Suppress("DEPRECATION")
     private fun applyOmiSystemBars(target: android.view.Window) {
-        if (!intent.getBooleanExtra(EXTRA_OPEN_HERDR, false)) return
         val serviceConnected = NavigationAccessibilityAccess.read(this, BuildConfig.PLAY_STORE_DISTRIBUTION).connected
         val hideNavigation = CompactNavigationPolicy.shouldHideSystemNavigation(
             OmarchyBarModePolicy.ALWAYS_OMARCHY_MODE, serviceConnected)
@@ -1270,37 +1271,38 @@ open class LinkQrConnectActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(code, permissions, grants)
+        if (code == CAMERA_PERMISSION) {
+            // The permission window paused this screen, so its session starts again before scanning.
+            val granted = grants.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            if (granted && foreground && !busy) capture() else scanAfterPermission = granted
+            return
+        }
         t3Panel?.onCameraPermissionResult(grants.firstOrNull() == PackageManager.PERMISSION_GRANTED)
     }
 
-    private fun message(resource: Int) {
-        content.removeAllViews()
+    /** Starts a step. By default going back cancels it and returns to the first screen. */
+    private fun message(resource: Int, back: () -> Unit = ::initialize, dismissable: Boolean = false) {
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideOmiBackdrop = intent.getBooleanExtra(EXTRA_OPEN_HERDR, false) &&
             resource in setOf(R.string.link_qr_preparing, R.string.link_qr_connecting, R.string.link_qr_connected)
-        if (hideOmiBackdrop) return
-        label(getString(R.string.link_qr_title), 24f)
+        if (hideOmiBackdrop) return panel.clear()
+        panel.onBack = { if (foreground) back() }
+        panel.onOutsideTap = if (dismissable) ::finish else null
+        panel.begin("Omarchy Link")
         label(getString(resource))
     }
-    private fun label(value: String, size: Float = 16f) {
-        if (hideOmiBackdrop) return
-        content.addView(TextView(this).apply {
-            text = value; textSize = size; setTextColor(foregroundColor)
-            setPadding(0, 14, 0, 14)
-        })
+    private fun label(value: String, prominent: Boolean = false) {
+        if (!hideOmiBackdrop) panel.note(value, prominent)
     }
-    private fun button(resource: Int, action: () -> Unit) {
-        if (hideOmiBackdrop) return
-        content.addView(Button(this).apply {
-            setText(resource); isAllCaps = false
-            setOnClickListener { if (this@LinkQrConnectActivity.foreground) action() }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    private fun button(icon: String, resource: Int, action: () -> Unit) {
+        if (!hideOmiBackdrop) panel.row(icon, getString(resource)) { if (foreground) action() }
     }
-    private fun grantCheck(resource: Int): CheckBox = CheckBox(this).apply {
-        setText(resource); isChecked = false; setTextColor(foregroundColor); content.addView(this)
-    }
+    private fun grantCheck(resource: Int): () -> Boolean = panel.toggle(getString(resource))
+
     companion object {
         const val EXTRA_OPEN_HERDR = "open_native_herdr"
         const val EXTRA_OPEN_QUAKE = "open_quake"
+        private const val CAMERA_PERMISSION = 42
         // Accessed only by the serialized worker. Reconstruction still requires explicit review.
         private var sharedStore: LinkQrPeerStore? = null
 
@@ -1310,6 +1312,110 @@ open class LinkQrConnectActivity : AppCompatActivity() {
             try {
                 worker.execute {
                     val result = runCatching { AndroidPrivateLinkQrBlobStorage(app.filesDir).read() != null }
+                    ui.post { done(result) }
+                }
+            } catch (error: java.util.concurrent.RejectedExecutionException) {
+                ui.post { done(Result.failure(error)) }
+            }
+        }
+
+        internal fun querySavedPeerSummary(context: android.content.Context, done: (Result<LinkQrPeerRecord?>) -> Unit) {
+            val app = context.applicationContext
+            val ui = Handler(Looper.getMainLooper())
+            try {
+                worker.execute {
+                    val result = runCatching {
+                        val blob = AndroidPrivateLinkQrBlobStorage(app.filesDir)
+                        if (blob.read() == null) return@runCatching null
+                        val store = sharedStore ?: LinkQrPeerStore(blob, AndroidKeyStoreLinkQrSealer()).also { sharedStore = it }
+                        store.inspectForReconciliation()
+                    }
+                    ui.post { done(result) }
+                }
+            } catch (error: java.util.concurrent.RejectedExecutionException) {
+                ui.post { done(Result.failure(error)) }
+            }
+        }
+
+        internal fun fetchThemesCatalog(
+            context: android.content.Context,
+            done: (Result<Pair<LinkQrPeerRecord, LinkQrThemeCatalog>>) -> Unit,
+        ) {
+            val app = context.applicationContext
+            val ui = Handler(Looper.getMainLooper())
+            try {
+                worker.execute {
+                    val result = runCatching {
+                        val blob = AndroidPrivateLinkQrBlobStorage(app.filesDir)
+                        val store = sharedStore ?: LinkQrPeerStore(blob, AndroidKeyStoreLinkQrSealer()).also { sharedStore = it }
+                        val record = store.inspectForReconciliation() ?: error("no_paired_peer")
+                        check("themes.read" in record.grants) { "grant_required" }
+                        val identity = AndroidKeyStoreLinkQrIdentity(
+                            { blob.read() != null },
+                            AndroidKeyStoreLinkQrIdentity.aliasForPeer(record.clientPin),
+                        )
+                        val pin = LinkQrTlsClient.fingerprint(identity.certificate())
+                        val authority = LinkQrForegroundAuthority(store, pin)
+                        val lease = authority.enterForeground()
+                        try {
+                            check(authority.resumeStoredPeer(lease, record)) { "peer_reconcile_required" }
+                            val call = authority.foregroundCall(lease) ?: error("stale")
+                            val client = LinkQrTlsClient(identity)
+                            val routes = LinkQrEndpointStore(
+                                AndroidPrivateLinkQrBlobStorage(app.filesDir, namespace = "secure-link-endpoints")
+                            ).addressesFor(record)
+                            val status = LinkQrAuthenticatedStatus.fromLinkStatus(
+                                client.readPeer(record, "link.status", emptyMap(), call, routes)
+                            )
+                            check(status.desktopId == record.desktopId && status.clientPin == record.clientPin &&
+                                "themes.read" in status.grants) { "peer_identity_mismatch" }
+                            val catalogResp = client.readPeer(record, "themes.catalog", emptyMap(), call, routes)
+                            record to LinkQrThemesCodec.parseCatalog(catalogResp)
+                        } finally {
+                            authority.leaveForeground()
+                        }
+                    }
+                    ui.post { done(result) }
+                }
+            } catch (error: java.util.concurrent.RejectedExecutionException) {
+                ui.post { done(Result.failure(error)) }
+            }
+        }
+
+        internal fun fetchThemeAsset(
+            context: android.content.Context,
+            record: LinkQrPeerRecord,
+            background: LinkQrThemeBackground,
+            done: (Result<ByteArray>) -> Unit,
+        ) {
+            val app = context.applicationContext
+            val ui = Handler(Looper.getMainLooper())
+            try {
+                worker.execute {
+                    val result = runCatching {
+                        val blob = AndroidPrivateLinkQrBlobStorage(app.filesDir)
+                        val store = sharedStore ?: LinkQrPeerStore(blob, AndroidKeyStoreLinkQrSealer()).also { sharedStore = it }
+                        val current = store.inspectForReconciliation() ?: error("no_paired_peer")
+                        check(current == record && "themes.read" in current.grants) { "peer_changed" }
+                        val identity = AndroidKeyStoreLinkQrIdentity(
+                            { blob.read() != null },
+                            AndroidKeyStoreLinkQrIdentity.aliasForPeer(current.clientPin),
+                        )
+                        val pin = LinkQrTlsClient.fingerprint(identity.certificate())
+                        val authority = LinkQrForegroundAuthority(store, pin)
+                        val lease = authority.enterForeground()
+                        try {
+                            check(authority.resumeStoredPeer(lease, current)) { "peer_reconcile_required" }
+                            val call = authority.foregroundCall(lease) ?: error("stale")
+                            val client = LinkQrTlsClient(identity, timeoutMillis = 20_000)
+                            val routes = LinkQrEndpointStore(
+                                AndroidPrivateLinkQrBlobStorage(app.filesDir, namespace = "secure-link-endpoints")
+                            ).addressesFor(current)
+                            LinkQrThemesCodec.downloadAsset(client, current, background, call, routes)
+                        } finally {
+                            authority.leaveForeground()
+                        }
+                    }
                     ui.post { done(result) }
                 }
             } catch (error: java.util.concurrent.RejectedExecutionException) {

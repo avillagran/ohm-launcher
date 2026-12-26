@@ -38,7 +38,7 @@ internal object LinkQrEndpoints {
         }
         val api = port("port")
         val bootstrap = port("bootstrap")
-        require(api != bootstrap && api == peer.apiPort && bootstrap == peer.bootstrapPort) { "Link endpoint ports changed" }
+        require(api == peer.apiPort && bootstrap == peer.bootstrapPort) { "Link endpoint ports changed" }
         val values = result["addresses"] as? List<*> ?: throw IllegalArgumentException("Invalid Link endpoints")
         require(values.size <= MAX_ADDRESSES) { "Invalid Link endpoints" }
         val addresses = values.map { it as? String ?: throw IllegalArgumentException("Invalid Link endpoints") }

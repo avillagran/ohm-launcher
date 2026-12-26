@@ -249,4 +249,25 @@
     <string name="world_clock_saved_locations">Sparade platser</string>
     <string name="world_clock_remove_location">Ta bort plats</string>
     <string name="flux_wallpaper_choose">Välj bakgrund för telefonen och Omarchy</string>
+    <string name="left_page_title">Vänster sida (-1)</string>
+    <string name="left_page_feed">Nyheter och sökning (Ohm)</string>
+    <string name="left_page_google_app">Öppna Google-appen</string>
+    <string name="left_page_disabled">Inaktiverad</string>
+    <string name="discover_search_hint">Sök på Google…</string>
+    <string name="discover_voice">Röstsökning</string>
+    <string name="discover_refresh">Uppdatera</string>
+    <string name="discover_top">Toppnyheter</string>
+    <string name="discover_local">Lokalt</string>
+    <string name="discover_tech">Teknik</string>
+    <string name="discover_business">Ekonomi</string>
+    <string name="discover_world">Världen</string>
+    <string name="discover_error">Det gick inte att läsa in nyheterna. Kontrollera anslutningen.</string>
+    <string name="discover_retry">Försök igen</string>
+    <string name="discover_empty">Inga nyheter just nu</string>
+    <string name="discover_no_app">Ingen app kan öppna detta</string>
+    <string name="discover_just_now">Just nu</string>
+    <string name="discover_minutes_ago">%1$d min sedan</string>
+    <string name="discover_hours_ago">%1$d tim sedan</string>
+    <string name="discover_yesterday">I går</string>
+    <string name="discover_days_ago">%1$d d sedan</string>
 </resources>
